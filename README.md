@@ -15,7 +15,7 @@ This fork targets the final September 2023 legacy CS:GO client. It preserves int
 While it's still possible to connect CS:GO to CS2's GC by spoofing the version number, this may break in the future if Valve updates the GC protocol. This project aims to restore most GC-related functionality without relying on a centralized server.
 
 ## Current features
-- Editable inventory (`inventory.txt`)
+- Editable inventory (`inventory.vt`)
 - Live inventory updates while the game is running
 - Item equipping and loadout updates
 - Opening cases, sticker capsules, patch packs, graffiti boxes, music kit boxes and souvenir packages
@@ -53,19 +53,19 @@ I'm still looking for the **full** CS:GO Item Schema. If you have a relatively r
 See [User Guide](https://csgo-gc.gt610.dpdns.org/user/).
 
 ## Inventory editing
-Inventory can still be edited offline through `inventory.txt`. For manual editing, there is a guide made by someone else [here](https://gist.github.com/dricotec/1ae3deb06c42012970c00df914348e76). For GUI editors, see [this issue](https://github.com/mikkokko/csgo_gc/issues/82).
+Inventory can still be edited offline through `inventory.vt`. For manual editing, there is a guide made by someone else [here](https://gist.github.com/dricotec/1ae3deb06c42012970c00df914348e76). For GUI editors, see [this issue](https://github.com/mikkokko/csgo_gc/issues/82).
 
 The local RCON interface can also create and remove items while the game is running. This is intended for scripts and GUI editors that want to avoid the old edit-file-and-restart workflow.
 
 See [Souvenir Packages](https://csgo-gc.gt610.dpdns.org/user/souvenirs) for tournament attributes, examples
-for different Major eras, manual `inventory.txt` editing, and an explanation of
+for different Major eras, manual `inventory.vt` editing, and an explanation of
 how package loot lists differ from souvenir sticker metadata.
 
 ## Configuration
 See [Configuration](https://csgo-gc.gt610.dpdns.org/user/configuration) for available options.
 
 Supplemental server-only loot lists that are missing from the client schema are
-stored in [csgo_gc/gc_loot_lists.txt](examples/gc_loot_lists.txt). An external
+stored in [csgo/gc/gc_loot_lists.vt](examples/gc_loot_lists.vt). An external
 loot list can include an `item_sets` block to reuse collections from
 `items_game.txt` without duplicating every item in the collection.
 
