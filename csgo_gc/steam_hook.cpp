@@ -2148,7 +2148,7 @@ static void Hk_SteamAPI_RunCallbacks()
     UpdateGameEventListeners();
 
     PanoramaHook::TryInstall();
-    if (s_clientGC && !PanoramaHook::HasCaseStoreData())
+    if (s_clientGC && GetConfig().CaseStoreMenu() && !PanoramaHook::HasCaseStoreData())
     {
         PanoramaHook::SetCaseStoreData(PanoramaHook::BuildCaseStoreData(s_clientGC->m_gc.GetItemSchema()));
         PanoramaHook::SetSellData(StarShop::BuildSellTable(s_clientGC->m_gc.GetItemSchema(), GetConfig().StarShop()));

@@ -5,7 +5,7 @@
 //   ADD a new case: the block's name is any word you like, and "based_on" is the def
 //   index of an existing case to copy the look and key from. The new case appears next
 //   to the originals, which stay as they are. It is listed first in the shop (see
-//   the built-in operation store) and its contents preview shows its own skins. The game's
+//   star_shop in config.vt) and its contents preview shows its own skins. The game's
 //   items_game.txt is edited to add it (restart the game twice the first time).
 //       "my_case"
 //       {
@@ -22,7 +22,7 @@
 //       }
 //
 // "name" (optional) is shown on the case like a name tag, e.g. "Galaxy Case".
-// "price" (optional) is the case's price in stars; without it the case costs the default custom-case price.
+// "price" (optional) is the case's price in stars; without it the case costs star_shop.custom_case_price.
 // A case can have only "golds" and no "items": every open is then a knife or glove.
 // A replaced case's contents preview (inspecting the case) comes from the game's own
 // files, so it shows the original skins unless you turn on "custom_case_previews" in

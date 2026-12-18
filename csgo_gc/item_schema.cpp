@@ -317,7 +317,7 @@ ItemSchema::ItemSchema(bool loadFiles)
         {
             addedCases.push_back({ added.defIndex, added.basedOn, added.series, added.name, added.previewEntries,
                 added.previewRarities, added.hasGolds, added.image, added.displayName,
-                false });
+                GetConfig().CustomCaseCollections() });
         }
 
         GameSchemaPatch::PaintKitsPatch paintKits;

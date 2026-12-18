@@ -14,7 +14,7 @@ struct RarityWeight
 // and the guaranteedAt-th gold-less case is always a gold
 struct CasePityConfig
 {
-    bool enabled{ false };
+    bool enabled{ true };
     uint32_t softStart{ 25 };
     uint32_t guaranteedAt{ 50 };
     // while waiting for a gold, Restricted/Classified/Covert get more likely:
@@ -205,6 +205,9 @@ public:
     int MatchEndSeconds() const { return m_matchEndSeconds; }
     bool RestoreHowl() const { return m_restoreHowl; }
     bool BotDifficultyByRank() const { return m_botDifficultyByRank; }
+    bool CustomCaseCollections() const { return m_customCaseCollections; }
+    bool CaseStoreMenu() const { return m_caseStoreMenu; }
+    bool PanoramaDebug() const { return m_panoramaDebug; }
     float ViewmodelRange() const { return m_viewmodelRange; }
     bool TradeUpMixStatTrak() const { return m_tradeUpMixStatTrak; }
 
@@ -221,8 +224,6 @@ public:
     // a matchmaking cooldown shown to the player: seconds + minutes, reason 1-14 picks the game's own text
     uint32_t BanSeconds() const { return m_banSeconds; }
     uint32_t BanMinutes() const { return m_banMinutes; }
-    uint32_t BanHours() const { return m_banHours; }
-    bool BanPermanent() const { return m_banPermanent; }
     uint32_t BanReason() const { return m_banReason; }
 
     // csgo/gc/config.vt and csgo/inventory.vt are applied while the game runs
@@ -288,6 +289,9 @@ private:
     int m_matchEndSeconds{ 40 };
     bool m_restoreHowl{ true };
     bool m_botDifficultyByRank{ true };
+    bool m_customCaseCollections{ false };
+    bool m_caseStoreMenu{ true };
+    bool m_panoramaDebug{ false };
     float m_viewmodelRange{ 1.0f };
     bool m_tradeUpMixStatTrak{ true };
     bool m_itemDeleteMenu{ true };
@@ -303,8 +307,6 @@ private:
     bool m_gameUpdate{ false };
     uint32_t m_banSeconds{ 0 };
     uint32_t m_banMinutes{ 0 };
-    uint32_t m_banHours{ 0 };
-    bool m_banPermanent{ false };
     uint32_t m_banReason{ 1 };
     bool m_liveReload{ true };
     OperationConfig m_operation;

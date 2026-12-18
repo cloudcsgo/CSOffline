@@ -3,7 +3,6 @@
 #include "keyvalue.h"
 #include "random.h"
 
-#include <cctype>
 #include <filesystem>
 #include <system_error>
 
@@ -57,47 +56,6 @@ bool ReloadConfigIfChanged()
     ConfigInstance() = GCConfig{};
     return true;
 }
-
-namespace
-{
-
-bool IsInfiniteDuration(std::string_view value)
-{
-    auto equalsInsensitive = [](std::string_view left, std::string_view right)
-    {
-        if (left.size() != right.size())
-        {
-            return false;
-        }
-        for (size_t i = 0; i < left.size(); ++i)
-        {
-            if (std::tolower(static_cast<unsigned char>(left[i]))
-                != std::tolower(static_cast<unsigned char>(right[i])))
-            {
-                return false;
-            }
-        }
-        return true;
-    };
-    return equalsInsensitive(value, "inf") || equalsInsensitive(value, "infinite");
-}
-
-uint32_t ReadDuration(const KeyValue &config, std::string_view key, uint32_t fallback, bool &infinite)
-{
-    const std::string_view value = config.GetString(key);
-    if (value.empty())
-    {
-        return fallback;
-    }
-    if (IsInfiniteDuration(value))
-    {
-        infinite = true;
-        return 0;
-    }
-    return FromString<uint32_t>(value);
-}
-
-} // namespace
 
 GCConfig::GCConfig()
 {
@@ -160,10 +118,12 @@ GCConfig::GCConfig()
     m_restoreHowl = config.GetNumber("restore_howl", m_restoreHowl);
     m_matchEndSeconds = std::clamp<int>(config.GetNumber("end_of_match_seconds", m_matchEndSeconds), 0, 300);
     m_botDifficultyByRank = config.GetNumber("bot_difficulty_by_rank", m_botDifficultyByRank);
+    m_customCaseCollections = config.GetNumber("custom_case_collections", m_customCaseCollections);
+    m_caseStoreMenu = config.GetNumber("case_store_menu", m_caseStoreMenu);
+    m_panoramaDebug = config.GetNumber("panorama_debug", m_panoramaDebug);
     m_viewmodelRange = std::clamp(config.GetNumber("viewmodel_range", m_viewmodelRange), 1.0f, 100.0f);
     m_tradeUpMixStatTrak = config.GetNumber("tradeup_mix_stattrak", m_tradeUpMixStatTrak);
-    // has_prime is the preferred spelling; keep prime_status as a backwards-compatible alias.
-    m_primeStatus = config.GetNumber("has_prime", config.GetNumber("prime_status", m_primeStatus));
+    m_primeStatus = config.GetNumber("prime_status", m_primeStatus);
 
     std::string_view musicKitStatTrak =
         config.GetString("music_kit_stattrak", std::string_view{});
@@ -195,6 +155,34 @@ GCConfig::GCConfig()
             weight.rarity = FromString<uint32_t>(subkey.Name());
             weight.weight = FromString<float>(subkey.String());
             m_rarityWeights.push_back(weight);
+        }
+    }
+
+    const KeyValue *casePity = config.GetSubkey("case_pity");
+    if (casePity)
+    {
+        m_casePity.enabled = casePity->GetNumber("enabled", m_casePity.enabled);
+        m_casePity.softStart = casePity->GetNumber("soft_pity_start", m_casePity.softStart);
+        m_casePity.guaranteedAt = casePity->GetNumber("guaranteed_at", m_casePity.guaranteedAt);
+        if (m_casePity.guaranteedAt < 1)
+        {
+            m_casePity.guaranteedAt = 1;
+        }
+        if (m_casePity.softStart >= m_casePity.guaranteedAt)
+        {
+            m_casePity.softStart = m_casePity.guaranteedAt - 1;
+        }
+
+        if (const KeyValue *boost = casePity->GetSubkey("rarity_boost"))
+        {
+            m_casePity.rarityBoost.clear();
+            for (const KeyValue &subkey : *boost)
+            {
+                RarityWeight weight;
+                weight.rarity = FromString<uint32_t>(subkey.Name());
+                weight.weight = std::max(FromString<float>(subkey.String()), 0.0f);
+                m_casePity.rarityBoost.push_back(weight);
+            }
         }
     }
 
@@ -245,6 +233,43 @@ GCConfig::GCConfig()
         m_xpConfig.levelUpDrops = xp->GetNumber("level_up_drops", m_xpConfig.levelUpDrops);
     }
 
+    const KeyValue *starShop = config.GetSubkey("star_shop");
+    if (starShop)
+    {
+        m_starShop.enabled = starShop->GetNumber("enabled", m_starShop.enabled);
+        m_starShop.casePrice = starShop->GetNumber("case_price", m_starShop.casePrice);
+        m_starShop.capsulePrice = starShop->GetNumber("capsule_price", m_starShop.capsulePrice);
+        m_starShop.souvenirPrice = starShop->GetNumber("souvenir_price", m_starShop.souvenirPrice);
+        m_starShop.customCasePrice = starShop->GetNumber("custom_case_price", m_starShop.customCasePrice);
+        m_starShop.agentPrice = starShop->GetNumber("agent_price", m_starShop.agentPrice);
+        m_starShop.operationActive = starShop->GetNumber("operation_active", m_starShop.operationActive);
+        if (const KeyValue *sell = starShop->GetSubkey("sell"))
+        {
+            m_starShop.sellEnabled = sell->GetNumber("enabled", m_starShop.sellEnabled);
+            m_starShop.sellConsumer = sell->GetNumber("consumer", m_starShop.sellConsumer);
+            m_starShop.sellIndustrial = sell->GetNumber("industrial", m_starShop.sellIndustrial);
+            m_starShop.sellMilSpec = sell->GetNumber("mil_spec", m_starShop.sellMilSpec);
+            m_starShop.sellRestricted = sell->GetNumber("restricted", m_starShop.sellRestricted);
+            m_starShop.sellClassified = sell->GetNumber("classified", m_starShop.sellClassified);
+            m_starShop.sellCovert = sell->GetNumber("covert", m_starShop.sellCovert);
+            m_starShop.sellKnifeOrGlove = sell->GetNumber("knife_glove", m_starShop.sellKnifeOrGlove);
+            m_starShop.sellStickerPercent = sell->GetNumber("sticker_percent", m_starShop.sellStickerPercent);
+            m_starShop.sellMusicKit = sell->GetNumber("music_kit", m_starShop.sellMusicKit);
+            m_starShop.sellContainerPercent = sell->GetNumber("container_percent", m_starShop.sellContainerPercent);
+            m_starShop.sellAgentPercent = sell->GetNumber("agent_percent", m_starShop.sellAgentPercent);
+        }
+        m_starShop.maxCases = starShop->GetNumber("max_cases", m_starShop.maxCases);
+        m_starShop.maxCapsules = starShop->GetNumber("max_capsules", m_starShop.maxCapsules);
+        m_starShop.shopCapsules = starShop->GetNumber("shop_capsules", m_starShop.shopCapsules);
+        m_starShop.maxSouvenirPackages = starShop->GetNumber("max_souvenir_packages", m_starShop.maxSouvenirPackages);
+        m_starShop.perKill = starShop->GetNumber("kill", m_starShop.perKill);
+        m_starShop.perHeadshot = starShop->GetNumber("headshot", m_starShop.perHeadshot);
+        m_starShop.perMvp = starShop->GetNumber("mvp", m_starShop.perMvp);
+        m_starShop.perPlant = starShop->GetNumber("plant", m_starShop.perPlant);
+        m_starShop.perDefuse = starShop->GetNumber("defuse", m_starShop.perDefuse);
+        m_starShop.perMatch = starShop->GetNumber("match_complete", m_starShop.perMatch);
+    }
+
     const KeyValue *botSkins = config.GetSubkey("bot_skins");
     if (botSkins)
     {
@@ -264,10 +289,8 @@ GCConfig::GCConfig()
     m_vacBanned = config.GetNumber("vac_banned", m_vacBanned);
 
     m_gameUpdate = config.GetNumber("game_update", m_gameUpdate);
-    m_banPermanent = false;
-    m_banSeconds = ReadDuration(config, "ban_seconds", m_banSeconds, m_banPermanent);
-    m_banMinutes = ReadDuration(config, "ban_minutes", m_banMinutes, m_banPermanent);
-    m_banHours = ReadDuration(config, "ban_hours", m_banHours, m_banPermanent);
+    m_banSeconds = config.GetNumber("ban_seconds", m_banSeconds);
+    m_banMinutes = config.GetNumber("ban_minutes", m_banMinutes);
     m_banReason = config.GetNumber("ban_reason", m_banReason);
     if (m_banReason < 1)
     {
