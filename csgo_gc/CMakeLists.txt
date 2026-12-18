@@ -78,7 +78,7 @@ if (GIT_FOUND)
 endif()
 target_compile_definitions(csgo_gc PRIVATE CSGO_GC_BUILD="${CSGO_GC_BUILD}")
 
-set_target_properties(csgo_gc PROPERTIES PREFIX "")
+set_target_properties(csgo_gc PROPERTIES PREFIX "" OUTPUT_NAME "gc")
 
 if (MSVC)
     target_compile_options(csgo_gc PRIVATE /W4 /wd4244 /wd4819 /Zc:preprocessor)
@@ -124,10 +124,16 @@ if (APPLE)
 endif()
 
 if (OUTDIR)
+    # on windows gc.dll goes straight into bin/, elsewhere into bin/<GC_LIB_DIR>/
+    if (WIN32)
+        set(GC_MODULE_OUTDIR "${OUTDIR}/bin")
+    else()
+        set(GC_MODULE_OUTDIR "${OUTDIR}/bin/${GC_LIB_DIR}")
+    endif()
     add_custom_command(TARGET csgo_gc POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy
         $<TARGET_FILE:csgo_gc>
-        ${OUTDIR}/csgo_gc/${GC_LIB_DIR}/$<TARGET_FILE_NAME:csgo_gc>)
+        ${GC_MODULE_OUTDIR}/$<TARGET_FILE_NAME:csgo_gc>)
 endif()
 
 if (BUILD_TESTING)
@@ -215,8 +221,8 @@ if (BUILD_TESTING)
     endif()
 
     set(OVERWATCH_TEST_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/overwatch_test_workdir")
-    file(MAKE_DIRECTORY "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
-    file(WRITE "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc/gc/config.vt"
+    file(MAKE_DIRECTORY "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo/gc")
+    file(WRITE "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo/gc/config.vt"
         "\"overwatch_enabled\"\t\"1\"\n")
     add_test(NAME overwatch_tests COMMAND overwatch_tests)
     set_tests_properties(overwatch_tests PROPERTIES
@@ -260,8 +266,8 @@ if (BUILD_TESTING)
     endif()
 
     set(NON_PRIME_TEST_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gc_message_non_prime_test_workdir")
-    file(MAKE_DIRECTORY "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
-    file(WRITE "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc/gc/config.vt"
+    file(MAKE_DIRECTORY "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo/gc")
+    file(WRITE "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo/gc/config.vt"
         "\"prime_status\"\t\t\"0\"\n")  # trailing newline required by the keyvalue parser
     add_test(NAME gc_message_non_prime_tests COMMAND gc_message_non_prime_tests)
     set_tests_properties(gc_message_non_prime_tests PROPERTIES
@@ -377,7 +383,7 @@ if (BUILD_TESTING)
     set(SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY
         "${CMAKE_CURRENT_BINARY_DIR}/saved_item_shuffles_test_workdir")
     file(MAKE_DIRECTORY
-        "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
+        "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}/csgo/gc")
     add_test(NAME saved_item_shuffles_tests COMMAND saved_item_shuffles_tests)
     set_tests_properties(saved_item_shuffles_tests PROPERTIES
         WORKING_DIRECTORY "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}")

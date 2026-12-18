@@ -10,7 +10,7 @@
 #include "souvenir.h"
 #include "gold_patterns.h"
 
-constexpr const char *InventoryFilePath = "csgo_gc/gc/inventory.vt";
+constexpr const char *InventoryFilePath = "csgo/inventory.vt";
 constexpr uint64_t StatsSubscriptionCycleSeconds = 30ull * 24 * 60 * 60;
 
 static uint32_t CurrentUnixTime()

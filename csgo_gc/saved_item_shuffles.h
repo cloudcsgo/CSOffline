@@ -6,8 +6,8 @@ namespace SavedItemShuffles
 {
 
 constexpr const char *RemotePath = "cfg/csgo_saved_item_shuffles.txt";
-constexpr const char *DirectoryPath = "csgo_gc";
-constexpr const char *LocalPath = "csgo_gc/saved_item_shuffles.txt";
+constexpr const char *DirectoryPath = "csgo/gc";
+constexpr const char *LocalPath = "csgo/gc/saved_item_shuffles.vt";
 
 bool ShouldUseLocalStorage(uint32_t appId, const char *remotePath);
 

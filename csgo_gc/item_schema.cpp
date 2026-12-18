@@ -192,7 +192,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     // optional: finishes from mods, usable in custom_cases.vt like any other
     {
         KeyValue customKits{ "custom_paint_kits" };
-        if (customKits.ParseFromFile("csgo_gc/gc/custom_paint_kits.vt"))
+        if (customKits.ParseFromFile("csgo/gc/custom_paint_kits.vt"))
         {
             ParseCustomPaintKits(customKits);
         }
@@ -215,7 +215,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     {
         KeyValue unusualLootLists{ "unusual_loot_lists" };
 
-        if (unusualLootLists.ParseFromFile("csgo_gc/gc/unusual_loot_lists.vt"))
+        if (unusualLootLists.ParseFromFile("csgo/gc/unusual_loot_lists.vt"))
         {
             ParseLootLists(&unusualLootLists, true);
         }
@@ -238,13 +238,13 @@ ItemSchema::ItemSchema(bool loadFiles)
     {
         KeyValue gcLootLists{ "gc_loot_lists" };
 
-        if (gcLootLists.ParseFromFile("csgo_gc/gc/gc_loot_lists.vt"))
+        if (gcLootLists.ParseFromFile("csgo/gc/gc_loot_lists.vt"))
         {
             ParseLootLists(&gcLootLists, false);
         }
         else
         {
-            Platform::Print("csgo_gc/gc/gc_loot_lists.vt not found, server-only loot lists will be unavailable\n");
+            Platform::Print("csgo/gc/gc_loot_lists.vt not found, server-only loot lists will be unavailable\n");
         }
     }
 
@@ -257,7 +257,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     // optional: replace the contents of existing cases with custom ones
     {
         KeyValue customCases{ "custom_cases" };
-        if (customCases.ParseFromFile("csgo_gc/gc/custom_cases.vt"))
+        if (customCases.ParseFromFile("csgo/gc/custom_cases.vt"))
         {
             ParseCustomCases(customCases);
         }
@@ -366,7 +366,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     if (GetConfig().BotNames())
     {
         std::vector<std::string> customNames;
-        if (FILE *file = fopen("csgo_gc/gc/bot_names.vt", "rb"))
+        if (FILE *file = fopen("csgo/gc/bot_names.vt", "rb"))
         {
             char buffer[256];
             while (fgets(buffer, sizeof(buffer), file))

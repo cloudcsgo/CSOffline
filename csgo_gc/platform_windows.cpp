@@ -14,6 +14,10 @@ void Initialize()
     // remove the old log file
     DeleteFileA("gc_log.txt");
 
+    // folder for the csgo_gc data files (*.vt)
+    CreateDirectoryA("csgo", nullptr);
+    CreateDirectoryA("csgo/gc", nullptr);
+
     HMODULE tier0 = GetModuleHandleW(L"tier0.dll");
     if (tier0)
     {

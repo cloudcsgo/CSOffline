@@ -136,6 +136,7 @@ void PrintFileError(const char *operation)
 bool EnsureDirectoryExists()
 {
 #ifdef _WIN32
+    CreateDirectoryA("csgo", nullptr);
     if (CreateDirectoryA(DirectoryPath, nullptr))
     {
         return true;
@@ -156,6 +157,7 @@ bool EnsureDirectoryExists()
         DirectoryPath, static_cast<unsigned long>(error));
     return false;
 #else
+    mkdir("csgo", 0755);
     if (mkdir(DirectoryPath, 0755) == 0)
     {
         return true;

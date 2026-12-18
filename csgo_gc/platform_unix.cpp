@@ -3,6 +3,7 @@
 #include "config.h" // yuck
 #include <dlfcn.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <sys/mman.h>
@@ -25,6 +26,10 @@ void Initialize()
 {
     // remove the old log file
     unlink("gc_log.txt");
+
+    // folder for the csgo_gc data files (*.vt)
+    mkdir("csgo", 0755);
+    mkdir("csgo/gc", 0755);
 
 #if defined(__APPLE__)
     void *tier0 = dlopen("libtier0.dylib", RTLD_LAZY);

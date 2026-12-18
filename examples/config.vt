@@ -111,13 +111,13 @@
 	"collection_goal_percent"		"30"	// finding every skin of a case (500 stars at 100%)
 }
 
-// keeps a career log in csgo_gc/gc/career.vt: cases opened, covert and gold pulls, trade-ups,
+// keeps a career log in csgo/gc/career.vt: cases opened, covert and gold pulls, trade-ups,
 // which skins of each case you have found (finding every one pays a collection reward) and
 // achievements that pay stars. RCON: career, goals [all], achievements. needs the star shop.
 "career_tracking"	"1"
 
 // gives every bot a made-up gamer name (shuffled each launch) by editing csgo/botprofile.db; the original is kept as
-// botprofile.db.csgo_gc_backup and put back if this is 0. names listed in csgo_gc/gc/bot_names.vt (one per line, no spaces)
+// botprofile.db.csgo_gc_backup and put back if this is 0. names listed in csgo/gc/bot_names.vt (one per line, no spaces)
 // are used first.
 "bot_names"	"1"
 
@@ -291,7 +291,7 @@
 // that doesn't match just stays quiet. if the game crashes in a bot match, set this back to 0
 "bot_chat"	"1"
 
-// for debugging the menus: saves the game's UI scripts to csgo_gc/panorama_dump/ and
+// for debugging the menus: saves the game's UI scripts to csgo/gc/panorama_dump/ and
 // logs what the game thinks about the operation (lines starting with [csgo_gc]).
 // turn it on, start the game, and send the files and log lines
 "panorama_debug"	"1"

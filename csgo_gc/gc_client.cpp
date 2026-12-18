@@ -3322,7 +3322,7 @@ void ClientGC::StoreGetUserData(GCMessageRead &messageRead)
 
     CMsgStoreGetUserDataResponse response;
     KeyValue priceSheet{ "price_sheet" };
-    if (!priceSheet.ParseFromFile("csgo_gc/gc/price_sheet.vt"))
+    if (!priceSheet.ParseFromFile("csgo/gc/price_sheet.vt"))
     {
         response.set_result(StoreResultInvalid);
         SendMessageToGame(false, k_EMsgGCStoreGetUserDataResponse, response, messageRead.JobId());

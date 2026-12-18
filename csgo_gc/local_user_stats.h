@@ -18,7 +18,7 @@ enum class LoadResult
     InvalidFormat
 };
 
-constexpr const char *LocalPath = "csgo_gc/gc/achievements.vt";
+constexpr const char *LocalPath = "csgo/gc/achievements.vt";
 
 class Store
 {

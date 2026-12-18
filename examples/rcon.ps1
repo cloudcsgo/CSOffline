@@ -1,7 +1,7 @@
 # Sends one command to csgo_gc's RCON (Source RCON protocol) and prints the answer.
 #   .\rcon.ps1 "give_stars 500"
 #   .\rcon.ps1 "help"
-# RCON must be on: csgo_gc\config.txt, "rcon" { "enabled" "1" ... }, then restart the game.
+# RCON must be on: csgo\gc\config.vt, "rcon" { "enabled" "1" ... }, then restart the game.
 param(
     [Parameter(Mandatory = $true)][string]$Command,
     [string]$Server = "127.0.0.1",
@@ -64,6 +64,6 @@ try {
 }
 catch {
     Write-Host "Could not talk to RCON at ${Server}:${Port}: $_"
-    Write-Host "Is the game running with rcon enabled in csgo_gc\config.txt?"
+    Write-Host "Is the game running with rcon enabled in csgo\gc\config.vt?"
     exit 1
 }

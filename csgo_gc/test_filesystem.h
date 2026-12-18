@@ -23,6 +23,12 @@ inline bool MakeDirectory(const char *path)
     return result == 0 || errno == EEXIST;
 }
 
+// csgo/gc is where the data files live
+inline bool MakeGcDirectory()
+{
+    return MakeDirectory("csgo") && MakeDirectory("csgo/gc");
+}
+
 inline void RemoveFile(const char *path)
 {
     std::remove(path);
@@ -35,6 +41,12 @@ inline void RemoveDirectory(const char *path)
 #else
     rmdir(path);
 #endif
+}
+
+inline void RemoveGcDirectory()
+{
+    RemoveDirectory("csgo/gc");
+    RemoveDirectory("csgo");
 }
 
 } // namespace TestFilesystem

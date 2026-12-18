@@ -26,8 +26,8 @@ void Print(const char *, ...)
 namespace
 {
 
-constexpr const char *TemporaryFilePrefix = "saved_item_shuffles.txt.tmp.";
-constexpr const char *LocalFileName = "saved_item_shuffles.txt";
+constexpr const char *TemporaryFilePrefix = "saved_item_shuffles.vt.tmp.";
+constexpr const char *LocalFileName = "saved_item_shuffles.vt";
 
 bool Check(bool condition, const char *expression, int line)
 {

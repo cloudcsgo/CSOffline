@@ -359,7 +359,7 @@ int PanoramaHook::PatchContextMenuLabels(std::string &source)
 
 
 // the price of an item, by its tier: knives and gloves, then painted weapons by rarity. what the GC really
-// pays is decided by the GC (star_shop sell in config.txt); these are the same numbers
+// pays is decided by the GC (star_shop sell in config.vt); these are the same numbers
 int PanoramaHook::PatchScoreboardRanks(std::string &source, const ScoreboardRanks &ranks)
 {
     // GetPlayerCompetitiveRanking: function _GetPlayerCompetitiveRanking ( xuid ) {return _APIAccessor( ... );},
@@ -2012,7 +2012,7 @@ constexpr uint8_t RunScriptPrologue[] = { 0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8, 0x
 constexpr char CaseStoreScriptPath[] = "file://{resources}/scripts/csgo_gc_case_store.js";
 constexpr char CaseStoreDataPath[] = "file://{resources}/scripts/csgo_gc_case_store_data.js";
 
-// panorama_debug: the UI scripts are saved to csgo_gc/panorama_dump/ and a few
+// panorama_debug: the UI scripts are saved to csgo/gc/panorama_dump/ and a few
 // questions about the operation are asked and logged, so it's clear why the
 // operation page does or doesn't show
 std::unordered_set<std::string> s_dumpedScripts;
@@ -2037,9 +2037,10 @@ void DumpScript(const char *path, const char *source)
         name = name.substr(name.size() - 150);
     }
 
-    CreateDirectoryA("csgo_gc", nullptr);
-    CreateDirectoryA("csgo_gc/panorama_dump", nullptr);
-    std::string file = "csgo_gc/panorama_dump/" + name;
+    CreateDirectoryA("csgo", nullptr);
+    CreateDirectoryA("csgo/gc", nullptr);
+    CreateDirectoryA("csgo/gc/panorama_dump", nullptr);
+    std::string file = "csgo/gc/panorama_dump/" + name;
     if (FILE *f = fopen(file.c_str(), "wb"))
     {
         fwrite(source, 1, strlen(source), f);

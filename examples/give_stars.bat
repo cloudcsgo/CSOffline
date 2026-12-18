@@ -1,6 +1,6 @@
 @echo off
 rem Gives you stars while the game is running. Double-click, type an amount, press Enter.
-rem One-time setup: in csgo_gc\config.txt set  "rcon" { "enabled" "1" ... }  and restart the game.
+rem One-time setup: in csgo\gc\config.vt set  "rcon" { "enabled" "1" ... }  and restart the game.
 rem Keep this file in the same folder as rcon.ps1.
 
 set /p AMOUNT=How many stars (1 to 1000000)? 

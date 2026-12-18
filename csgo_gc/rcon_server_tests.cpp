@@ -15,7 +15,7 @@ std::vector<std::string> s_logMessages;
 
 bool WriteConfig()
 {
-    if (!TestFilesystem::MakeDirectory("csgo_gc"))
+    if (!TestFilesystem::MakeGcDirectory())
     {
         return false;
     }
@@ -30,7 +30,7 @@ bool WriteConfig()
         "}\n"
     };
 
-    FILE *file = fopen("csgo_gc/config.txt", "wb");
+    FILE *file = fopen("csgo/gc/config.vt", "wb");
     if (!file)
     {
         return false;
@@ -116,7 +116,7 @@ int main()
 {
     bool success = ListenerFailureDisablesRconWithoutRetrying();
 
-    TestFilesystem::RemoveFile("csgo_gc/config.txt");
-    TestFilesystem::RemoveDirectory("csgo_gc");
+    TestFilesystem::RemoveFile("csgo/gc/config.vt");
+    TestFilesystem::RemoveGcDirectory();
     return success ? 0 : 1;
 }

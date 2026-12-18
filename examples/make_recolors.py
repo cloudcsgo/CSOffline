@@ -6,8 +6,8 @@ four colours, so the same pattern with other colours is a new finish.
 
     python make_recolors.py <items_game.txt> <csgo_english.txt> <out_dir>
 
-writes   <out_dir>/recolor_paint_kits.txt   paste into csgo_gc/custom_paint_kits.txt
-         <out_dir>/recolor_cases.txt        paste into csgo_gc/custom_cases.txt
+writes   <out_dir>/recolor_paint_kits.txt   paste into csgo/gc/custom_paint_kits.vt
+         <out_dir>/recolor_cases.txt        paste into csgo/gc/custom_cases.vt
 
 The output is deterministic, so running it again gives the same finishes. Needs only the standard library.
 """
