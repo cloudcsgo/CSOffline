@@ -216,7 +216,7 @@ bool MalformedFilesAreRejectedWithoutPartialState()
 bool ProductionPathMatchesOtherLocalData()
 {
     return CHECK(std::string_view{ LocalUserStats::LocalPath }
-        == "csgo_gc/achievements.txt");
+        == "csgo_gc/gc/achievements.vt");
 }
 
 } // namespace

@@ -33,7 +33,7 @@ struct MatchDropConfig
     bool enabled{ true };
     float dropChance{ 1.0f }; // chance of a drop when a match ends
     float caseChance{ 0.35f }; // chance that a drop is a case rather than a skin
-    float customCaseChance{ 0.5f }; // chance that a dropped case is one from custom_cases.txt
+    float customCaseChance{ 0.5f }; // chance that a dropped case is one from custom_cases.vt
     uint32_t dropsPerMatch{ 1 }; // separate drops rolled when a match ends
     // skin drop rarity weights (old CS:GO drops were almost always Consumer/Industrial)
     std::vector<RarityWeight> skinRarityWeights{
@@ -82,7 +82,7 @@ struct StarShopConfig
     uint32_t casePrice{ 10 };
     uint32_t capsulePrice{ 5 };
     uint32_t souvenirPrice{ 25 };
-    uint32_t customCasePrice{ 100 }; // cases from custom_cases.txt
+    uint32_t customCasePrice{ 100 }; // cases from custom_cases.vt
     uint32_t agentPrice{ 50 }; // a random agent
     // how many of each the star store sells, newest first (0 = all of them).
     // the rest can only be found through match drops

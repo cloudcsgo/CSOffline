@@ -5,7 +5,7 @@
 #include <vector>
 
 // Optional patching of the game's own items_game.txt so that the case contents
-// preview (which the client builds from that file) matches custom_cases.txt.
+// preview (which the client builds from that file) matches custom_cases.vt.
 // The original file is backed up once and every patch starts from the backup;
 // the GC always reads the original so collection links stay intact.
 namespace GameSchemaPatch
@@ -86,7 +86,7 @@ namespace GameSchemaPatch
         bool activateOperation{}; // see ActivateOperation
     };
 
-    // a case custom_cases.txt adds: a copy of an existing case's item with its own
+    // a case custom_cases.vt adds: a copy of an existing case's item with its own
     // def index, name, series and contents list
     struct AddedCasePatch
     {
@@ -107,7 +107,7 @@ namespace GameSchemaPatch
     // how many were added; one whose base case isn't in the file is skipped
     size_t AddCases(std::string &schemaText, const std::vector<AddedCasePatch> &cases);
 
-    // finishes from custom_paint_kits.txt, as items_game.txt text
+    // finishes from custom_paint_kits.vt, as items_game.txt text
     struct PaintKitsPatch
     {
         std::string kitsText;     // paint_kits entries
@@ -129,7 +129,7 @@ namespace GameSchemaPatch
 
     // the bots' names (csgo/botprofile.db): every bot profile gets a made-up gamer name, shuffled on each start. the
     // original file is kept as botprofile.db.csgo_gc_backup. false when the file isn't there. customNames
-    // (csgo_gc/bot_names.txt, one per line) are used before the built-in ones
+    // (csgo_gc/gc/bot_names.vt, one per line) are used before the built-in ones
     constexpr const char *BotProfilePath = "csgo/botprofile.db";
     constexpr const char *BotProfileBackupPath = "csgo/botprofile.db.csgo_gc_backup";
     // personalities: some names hint at a personality (see bot_personality.h), and where the bot profiles have an

@@ -2970,7 +2970,7 @@ std::string ClientGC::RconLevel(const RconRequest &request)
     {
         text += ", " + std::to_string(m_inventory.PlayerXp()) + "/" + std::to_string(xp.perLevel) + " XP";
     }
-    text += xp.enabled ? "" : " (xp is off in config.txt)";
+    text += xp.enabled ? "" : " (xp is off in config.vt)";
     text += "\nWins: competitive " + std::to_string(GetConfig().CompetitiveWins() + WinsFor("wins_competitive"))
         + ", wingman " + std::to_string(GetConfig().WingmanWins() + WinsFor("wins_wingman"))
         + ", danger zone " + std::to_string(GetConfig().DangerZoneWins() + WinsFor("wins_dangerzone"))
@@ -3322,7 +3322,7 @@ void ClientGC::StoreGetUserData(GCMessageRead &messageRead)
 
     CMsgStoreGetUserDataResponse response;
     KeyValue priceSheet{ "price_sheet" };
-    if (!priceSheet.ParseFromFile("csgo_gc/price_sheet.txt"))
+    if (!priceSheet.ParseFromFile("csgo_gc/gc/price_sheet.vt"))
     {
         response.set_result(StoreResultInvalid);
         SendMessageToGame(false, k_EMsgGCStoreGetUserDataResponse, response, messageRead.JobId());

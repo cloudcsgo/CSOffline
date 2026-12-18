@@ -188,7 +188,7 @@ public:
 
     // for case opening
     const LootList *GetCrateLootList(uint32_t crateDefIndex) const;
-    // the crate's contents from the game schema, ignoring custom_cases.txt
+    // the crate's contents from the game schema, ignoring custom_cases.vt
     const LootList *GetOriginalCrateLootList(uint32_t crateDefIndex) const;
 
     // Legacy souvenir packages are opened through UnlockCrate with no key.
@@ -270,11 +270,11 @@ public:
 
     // store coupons that give one sticker/graffiti/music kit/... rather than a container
     bool IsSingleItemCoupon(uint32_t defIndex) const;
-    // custom_cases.txt display name for a crate, or null
+    // custom_cases.vt display name for a crate, or null
     const std::string *CustomCaseName(uint32_t crateDefIndex) const;
-    // star price from the case's own "price" in custom_cases.txt, 0 for the default
+    // star price from the case's own "price" in custom_cases.vt, 0 for the default
     uint32_t CustomCasePrice(uint32_t crateDefIndex) const;
-    // cases custom_cases.txt adds as new items (a name instead of a def index,
+    // cases custom_cases.vt adds as new items (a name instead of a def index,
     // with "based_on" naming the case to copy the look and key from)
     struct AddedCase
     {
@@ -290,7 +290,7 @@ public:
     };
     const std::vector<AddedCase> &AddedCases() const { return m_addedCases; }
 
-    // finishes from custom_paint_kits.txt: new entries for items_game.txt's
+    // finishes from custom_paint_kits.vt: new entries for items_game.txt's
     // paint_kits and paint_kits_rarity, written by the game file patch
     struct CustomPaintKit
     {
@@ -305,7 +305,7 @@ public:
     const std::vector<CustomPaintKit> &CustomPaintKits() const { return m_customPaintKits; }
     bool IsAddedCase(uint32_t crateDefIndex) const;
 
-    // crates whose contents custom_cases.txt replaces (or adds), sorted
+    // crates whose contents custom_cases.vt replaces (or adds), sorted
     std::vector<uint32_t> GetCustomCaseDefIndexes() const;
     bool IsCustomCase(uint32_t crateDefIndex) const;
     // keys that open this crate (empty when the crate needs no specific key)
@@ -495,7 +495,7 @@ private:
     std::unordered_map<std::string, const LootList *> m_customCaseGoldLists;
 
     std::unordered_map<uint32_t, const LootList &> m_revolvingLootLists;
-    // custom_cases.txt: crate def index -> replacement contents
+    // custom_cases.vt: crate def index -> replacement contents
     std::unordered_map<uint32_t, const LootList *> m_customCaseLootLists;
     std::unordered_map<uint32_t, std::string> m_customCaseNames;
     std::unordered_map<uint32_t, uint32_t> m_customCasePrices;

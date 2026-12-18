@@ -1296,7 +1296,7 @@ bool GameSchemaPatch::Apply(const LootListPreviews &previews, const std::string 
     {
         if (AddPaintKits(patched, *paintKits))
         {
-            Platform::Print("items_game.txt patch: added custom finishes from custom_paint_kits.txt\n");
+            Platform::Print("items_game.txt patch: added custom finishes from custom_paint_kits.vt\n");
         }
     }
 

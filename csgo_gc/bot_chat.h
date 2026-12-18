@@ -15,7 +15,7 @@
 // campers stay calm, friendly ones compliment. The bot that has killed you most in the match is your nemesis (see
 // nemesis.h) and has lines of its own.
 //
-// Off unless "bot_chat" is on in config.txt.
+// Off unless "bot_chat" is on in config.vt.
 namespace BotChat
 {
     enum class EventType

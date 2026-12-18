@@ -10,7 +10,7 @@
 #include "souvenir.h"
 #include "gold_patterns.h"
 
-constexpr const char *InventoryFilePath = "csgo_gc/inventory.txt";
+constexpr const char *InventoryFilePath = "csgo_gc/gc/inventory.vt";
 constexpr uint64_t StatsSubscriptionCycleSeconds = 30ull * 24 * 60 * 60;
 
 static uint32_t CurrentUnixTime()
@@ -1612,7 +1612,7 @@ bool Inventory::CreateMatchDrop(CMsgSOSingleObject &newItem, std::string &itemDe
     {
         uint32_t crateDefIndex = crates.empty() ? 0 : crates[m_random.Integer<size_t>(0, crates.size() - 1)];
 
-        // some of the cases dropped are from custom_cases.txt. the priced ones (Black Market, Gauntlet) are special
+        // some of the cases dropped are from custom_cases.vt. the priced ones (Black Market, Gauntlet) are special
         // offers and only come from the shop
         std::vector<uint32_t> customCases;
         for (uint32_t custom : m_itemSchema.GetCustomCaseDefIndexes())

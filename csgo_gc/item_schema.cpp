@@ -189,10 +189,10 @@ ItemSchema::ItemSchema(bool loadFiles)
         ParsePaintKitRarities(paintKitsRarityKey);
     }
 
-    // optional: finishes from mods, usable in custom_cases.txt like any other
+    // optional: finishes from mods, usable in custom_cases.vt like any other
     {
         KeyValue customKits{ "custom_paint_kits" };
-        if (customKits.ParseFromFile("csgo_gc/custom_paint_kits.txt"))
+        if (customKits.ParseFromFile("csgo_gc/gc/custom_paint_kits.vt"))
         {
             ParseCustomPaintKits(customKits);
         }
@@ -215,7 +215,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     {
         KeyValue unusualLootLists{ "unusual_loot_lists" };
 
-        if (unusualLootLists.ParseFromFile("csgo_gc/unusual_loot_lists.txt"))
+        if (unusualLootLists.ParseFromFile("csgo_gc/gc/unusual_loot_lists.vt"))
         {
             ParseLootLists(&unusualLootLists, true);
         }
@@ -238,13 +238,13 @@ ItemSchema::ItemSchema(bool loadFiles)
     {
         KeyValue gcLootLists{ "gc_loot_lists" };
 
-        if (gcLootLists.ParseFromFile("csgo_gc/gc_loot_lists.txt"))
+        if (gcLootLists.ParseFromFile("csgo_gc/gc/gc_loot_lists.vt"))
         {
             ParseLootLists(&gcLootLists, false);
         }
         else
         {
-            Platform::Print("csgo_gc/gc_loot_lists.txt not found, server-only loot lists will be unavailable\n");
+            Platform::Print("csgo_gc/gc/gc_loot_lists.vt not found, server-only loot lists will be unavailable\n");
         }
     }
 
@@ -257,7 +257,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     // optional: replace the contents of existing cases with custom ones
     {
         KeyValue customCases{ "custom_cases" };
-        if (customCases.ParseFromFile("csgo_gc/custom_cases.txt"))
+        if (customCases.ParseFromFile("csgo_gc/gc/custom_cases.vt"))
         {
             ParseCustomCases(customCases);
         }
@@ -366,7 +366,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     if (GetConfig().BotNames())
     {
         std::vector<std::string> customNames;
-        if (FILE *file = fopen("csgo_gc/bot_names.txt", "rb"))
+        if (FILE *file = fopen("csgo_gc/gc/bot_names.vt", "rb"))
         {
             char buffer[256];
             while (fgets(buffer, sizeof(buffer), file))
@@ -391,7 +391,7 @@ ItemSchema::ItemSchema(bool loadFiles)
     }
 }
 
-// custom_cases.txt format:
+// custom_cases.vt format:
 //   "<crate def index>"            the case whose look is reused
 //   {
 //       "name" "My Case"            optional, shown like a name tag
@@ -476,7 +476,7 @@ void ItemSchema::ParseCustomCases(const KeyValue &customCasesKey)
             }
 
             // the game draws each skin of a case in the colour it works out for the pair (the weapon's rarity and
-            // the finish's together). a skin takes that rarity, not the one in custom_cases.txt, so the contents list,
+            // the finish's together). a skin takes that rarity, not the one in custom_cases.vt, so the contents list,
             // the odds and the item you unbox all agree. (before this a "Blue" tile could unbox as a Covert)
             if (!golds && item.itemInfo && item.paintKitInfo)
             {
@@ -1648,7 +1648,7 @@ static void WriteKitChildren(std::string &out, const KeyValue &key, int indent)
     }
 }
 
-// custom_paint_kits.txt format: one block per finish, named after the finish
+// custom_paint_kits.vt format: one block per finish, named after the finish
 //   "<name>"
 //   {
 //       "id"     "11001"    optional, picked from the name when missing
@@ -2782,7 +2782,7 @@ void ItemSchema::BuildSpecialTradeUpPools() const
             continue;
         }
 
-        // link collections through the real contents, not custom_cases.txt
+        // link collections through the real contents, not custom_cases.vt
         const LootList *root = GetOriginalCrateLootList(info.m_defIndex);
         if (!root)
         {

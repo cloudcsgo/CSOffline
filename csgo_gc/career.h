@@ -13,7 +13,7 @@ class ItemSchema;
 
 // A single-player career log: what you've opened and traded up, which skins of
 // each case you've found (collection goals) and the achievements those unlock.
-// Goals and achievements pay stars. Kept in csgo_gc/career.txt.
+// Goals and achievements pay stars. Kept in csgo_gc/gc/career.vt.
 class Career
 {
 public:

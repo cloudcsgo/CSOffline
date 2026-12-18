@@ -215,8 +215,8 @@ if (BUILD_TESTING)
     endif()
 
     set(OVERWATCH_TEST_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/overwatch_test_workdir")
-    file(MAKE_DIRECTORY "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc")
-    file(WRITE "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc/config.txt"
+    file(MAKE_DIRECTORY "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
+    file(WRITE "${OVERWATCH_TEST_WORKING_DIRECTORY}/csgo_gc/gc/config.vt"
         "\"overwatch_enabled\"\t\"1\"\n")
     add_test(NAME overwatch_tests COMMAND overwatch_tests)
     set_tests_properties(overwatch_tests PROPERTIES
@@ -260,8 +260,8 @@ if (BUILD_TESTING)
     endif()
 
     set(NON_PRIME_TEST_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gc_message_non_prime_test_workdir")
-    file(MAKE_DIRECTORY "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc")
-    file(WRITE "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc/config.txt"
+    file(MAKE_DIRECTORY "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
+    file(WRITE "${NON_PRIME_TEST_WORKING_DIRECTORY}/csgo_gc/gc/config.vt"
         "\"prime_status\"\t\t\"0\"\n")  # trailing newline required by the keyvalue parser
     add_test(NAME gc_message_non_prime_tests COMMAND gc_message_non_prime_tests)
     set_tests_properties(gc_message_non_prime_tests PROPERTIES
@@ -377,7 +377,7 @@ if (BUILD_TESTING)
     set(SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY
         "${CMAKE_CURRENT_BINARY_DIR}/saved_item_shuffles_test_workdir")
     file(MAKE_DIRECTORY
-        "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}/csgo_gc")
+        "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}/csgo_gc/gc")
     add_test(NAME saved_item_shuffles_tests COMMAND saved_item_shuffles_tests)
     set_tests_properties(saved_item_shuffles_tests PROPERTIES
         WORKING_DIRECTORY "${SAVED_ITEM_SHUFFLES_TEST_WORKING_DIRECTORY}")

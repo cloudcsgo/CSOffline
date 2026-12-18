@@ -175,7 +175,7 @@ private:
 
     Inventory m_inventory;
 
-    Career m_career{ "csgo_gc/career.txt" };
+    Career m_career{ "csgo_gc/gc/career.vt" };
     void RecordCaseOpened(uint32_t crateDefIndex, const CMsgSOSingleObject &newItem);
     const std::vector<std::pair<uint32_t, Career::CaseInfo>> &CareerCases() const;
     mutable std::vector<std::pair<uint32_t, Career::CaseInfo>> m_careerCases; // built once, from the schema

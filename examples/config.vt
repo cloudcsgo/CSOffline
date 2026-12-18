@@ -1,0 +1,333 @@
+// all of these should be quite self-explanatory. the wins here are the numbers you start with: matches you win
+// from now on are added on top and shown on your profile (competitive, wingman, danger zone)
+"ranks"
+{
+	"competitive_rank"	"0"
+	"competitive_wins"	"0"
+	"wingman_rank"	"0"
+	"wingman_wins"	"0"
+	"dangerzone_rank"	"0"
+	"dangerzone_wins"	"0"
+}
+
+"vac_banned"	"0"
+"cmd_friendly"	"14"
+"cmd_teaching"	"23"
+"cmd_leader"	"12"
+"player_level"	"1"
+"player_cur_xp"	"0"
+
+// 1 reports the account as prime (unchanged behavior), 0 reports it as non-prime
+"prime_status"	"1"
+
+// these are the same weights valve uses
+"rarity_weights"
+{
+	"1"	"10000000"
+	"2"	"2000000"
+	"3"	"400000"
+	"4"	"80000"
+	"5"	"16000"
+	"6"	"11000"
+	"99"	"8000"
+}
+
+// case pity: counts cases opened since your last gold (knife/glove). after
+// soft_pity_start gold-less cases the gold chance starts climbing, and case
+// number guaranteed_at is always a gold. only cases that can contain a gold count.
+"case_pity"
+{
+	"enabled"			"1"
+	"soft_pity_start"	"1"
+	"guaranteed_at"		"100"
+
+	// while you wait for a gold, purples, pinks and reds get more likely. each
+	// rarity's chance is multiplied by up to this much, climbing case by case
+	// until guaranteed_at (1 = no boost). resets with the pity counter.
+	"rarity_boost"
+	{
+		"4"	"3"	// restricted (purple)
+		"5"	"5"	// classified (pink)
+		"6"	"8"	// covert (red)
+	}
+}
+
+// end-of-match drops like old CS:GO: when a match ends you may receive a weapon
+// case or a skin from a map/operation collection. chances are 0.0 - 1.0.
+"match_drops"
+{
+	"enabled"		"1"
+	"drop_chance"	"1.0"	// chance of getting a drop at all
+	"case_chance"	"0.25"	// chance the drop is a case instead of a skin
+	"custom_case_chance"	"0.25"	// of the cases that drop, the chance it is one of your custom cases (custom_cases.vt)
+	"drops_per_match"	"3"	// separate drops rolled when a match ends (1-20)
+
+	// skin drop rarity weights (relative, like rarity_weights above)
+	"skin_rarity_weights"
+	{
+		"3"	"17"	// mil-spec
+		"4"	"6"		// restricted
+		"5"	"1.5"	// classified
+		"6"	"0.5"	// covert
+	}
+}
+
+// list every container and the key that opens it in the in-game store, not just
+// the newest ones on the store front page. purchases are free. the store is
+// sorted: weapon cases, then souvenir packages, then capsules (newest first).
+"store_all_cases"	"1"
+
+// which kinds of containers store_all_cases adds
+"store_containers"
+{
+	"weapon_cases"		"1"
+	"souvenir_packages"	"1"
+	"capsules"			"1"	// sticker, autograph and patch capsules
+	"other"				"0"	// graffiti boxes, pin capsules, music kit boxes, ...
+}
+
+// hide store coupons for single items (individual stickers, graffiti, music
+// kits...). coupons that give a capsule or package are kept.
+"store_hide_individual_items"	"1"
+
+// adds a Case Store button (shopping cart) to the main menu's left bar: every
+// weapon case, souvenir package and capsule from store_containers on one big,
+// searchable screen. Buy gets the case and its key together; clicking a case
+// shows its contents.
+"case_store_menu"	"1"
+
+// 5 Coverts become 1 knife or glove on the trade-up screen (and 5 StatTrak Coverts a StatTrak one). knives, gloves
+// and agents are kept out of the trade-up list. this edits items_game.txt: delete csgo/scripts/items/items_game.txt
+// once after changing it and restart the game twice.
+"gold_tradeup_recipes"	"1"
+
+// how much of the career's star rewards are paid, in percent. most achievements and the collection goals are about
+// opening cases, and the stars they pay buy more cases, so they pay a fraction (the sum of every achievement is about
+// 95,000 stars at 100%). the ones for playing matches pay in full
+"career_rewards"
+{
+	"case_achievements_percent"		"15"	// cases, pulls, golds, knives and gloves, collecting, trade-ups
+	"match_achievements_percent"	"100"	// kills, MVPs, matches, stars earned
+	"collection_goal_percent"		"30"	// finding every skin of a case (500 stars at 100%)
+}
+
+// keeps a career log in csgo_gc/gc/career.vt: cases opened, covert and gold pulls, trade-ups,
+// which skins of each case you have found (finding every one pays a collection reward) and
+// achievements that pay stars. RCON: career, goals [all], achievements. needs the star shop.
+"career_tracking"	"1"
+
+// gives every bot a made-up gamer name (shuffled each launch) by editing csgo/botprofile.db; the original is kept as
+// botprofile.db.csgo_gc_backup and put back if this is 0. names listed in csgo_gc/gc/bot_names.vt (one per line, no spaces)
+// are used first.
+"bot_names"	"1"
+
+// bot personalities: a quarter of the names hint at one (RushB_.., AngleHolder, Yapper, Silent.., NiceGuy). Chatty bots
+// talk a lot, quiet ones hardly ever, rushers trash talk, campers stay calm, friendly ones compliment. Where the game's
+// bot profiles have an Aggression value, rushers get a high one and campers a low one. (needs bot_names)
+"bot_personalities"	"1"
+
+// shows bots by name only, without the "BOT " in front (edits csgo/resource/csgo_english.txt; restart the game twice)
+"hide_bot_tag"	"1"
+
+// bots show a made-up ping (12 to 68, wobbling a little) on the scoreboard instead of the "BOT" label
+"bot_ping"	"1"
+
+// gives bots a face on the scoreboard: a picture of an agent on their team (the same bot always gets the same one)
+"bot_avatars"	"1"
+
+// bots get a clan tag in front of their name on the scoreboard (FRZ, NYX, ...): the bots of a team share one, and every
+// match has new ones
+"bot_clan_tags"	"1"
+
+// the inventory sometimes keeps showing the old list until you go back to the main screen and return. this stops it
+// ignoring updates while it thinks a popup (opening a case, stickers, name tags) is still open
+"inventory_refresh_fix"	"1"
+
+// puts the M4A4 | Howl back in the Huntsman Weapon Case (Valve removed it): it drops from the case again, as one of its
+// Covert skins, and shows in the case's contents. this edits items_game.txt: delete csgo/scripts/items/items_game.txt
+// once after changing it and restart the game twice
+"restore_howl"	"1"
+
+// bot difficulty follows your competitive rank: Silver easy, Gold Nova normal, Master Guardian hard, Legendary Eagle and
+// up expert. needs the rank system, and it replaces the Play menu's bot difficulty dropdown
+"bot_difficulty_by_rank"	"1"
+
+// the screens after a match: the items you got, your XP bar and level up, and your skill group (rank) in competitive and
+// wingman. the game only shows them from server data a local game doesn't have, so csgo_gc feeds them
+"end_of_match_screens"	"1"
+
+// how many seconds the screens after a match stay up before the next match starts (the game's own is about 15, too
+// short for the drops, XP and rank screens). sent to the game as mp_match_restart_delay at the start of every round.
+// 0 leaves the game's own time
+"end_of_match_seconds"	"60"
+
+// competitive ranks, Silver I to The Global Elite. winning a competitive, wingman or danger zone match gives
+// win_points rank points and losing one takes loss_points off; each rank needs more points than the one before
+// (The Global Elite is 5200 points). you start at start_rank (1 = Silver I). this replaces the rank numbers in
+// "ranks" above, which are only used when it is off. a draw changes nothing
+"rank_system"
+{
+	"enabled"		"1"
+	"win_points"	"25"
+	"loss_points"	"15"
+	"start_rank"	"1"
+}
+
+// player level and experience. XP comes from kills, headshots, MVPs, bomb plants and defuses and
+// finishing a match, in bot games too. every per_level XP is one level (max 40). each level-up
+// drops a case or skin. at level 40 XP stops until you claim a service medal from your profile,
+// which resets you to level 1 and gives or upgrades the medal, like the real game.
+// the player_level and player_cur_xp settings above only set the starting point
+"xp"
+{
+	"enabled"		"1"
+	"per_kill"		"5"
+	"per_headshot"	"3"
+	"per_mvp"		"25"
+	"per_plant"		"25"
+	"per_defuse"	"25"
+	"per_match"		"600"
+	"per_level"		"5000"
+	"level_up_drops"	"3"
+}
+
+// KNOWN TO BREAK: gives each custom case a collection of its own in items_game.txt, meant to let their skins be
+// picked in the game's Trade Up screen. the game rejects it with an "Assert ... econ_item_system.cpp" box at
+// start-up. leave this at 0. if you turned it on: set it to 0, delete csgo/scripts/items/items_game.txt, and start the
+// game twice.
+"custom_case_collections"	"0"
+
+// lets StatTrak, normal and Souvenir skins of the same rarity go into one
+// contract. the chance of a StatTrak result is the share of StatTrak inputs
+// (all StatTrak = always StatTrak, 3 of 10 = 30%). like gold_tradeup_recipes
+// this edits items_game.txt, so restart the game after changing it.
+"tradeup_mix_stattrak"	"1"
+
+// EXPERIMENTAL: make the contents preview of custom cases (custom_cases.vt)
+// show your custom skins. this edits the game's csgo/scripts/items/items_game.txt
+// (the original is kept as items_game.txt.csgo_gc_backup and is put back when
+// this is turned off). restart the game after changing custom_cases.vt.
+"custom_case_previews"	"1"
+
+// star shop. stars are earned by playing and shown on the operation page (the newest
+// operation in items_game.txt, Riptide) as its star balance, which is where they are
+// spent. csgo_gc replaces that page's goods with cases, souvenir packages, capsules and
+// one random agent, and creates the operation and its coin on your first star.
+// restart the game after changing prices or limits (it edits items_game.txt).
+// the Case Store menu sells the same goods and takes stars from the same balance
+"star_shop"
+{
+	"enabled"			"1"
+
+	// the game only shows an operation's page while the operation is running and
+	// Riptide ended long ago. this moves the start of the operation schedule in
+	// items_game.txt to now so the page shows up (restart the game twice).
+	// once the operation page works you can turn the Case Store button off with
+	// "case_store_menu" "0"
+	"operation_active"	"1"
+
+	// prices in stars. a case comes with its key
+	"case_price"		"10"
+	"capsule_price"		"20"
+	"souvenir_price"	"25"
+	"custom_case_price"	"100"	// cases from custom_cases.vt, shown first in the shop
+	"agent_price"		"50"	// a random agent, any of them
+
+	// how many of each the operation page's shop has room for, newest first (0 = all of them).
+	// SkinStop (the star button) lists every case and package and is not limited by these
+	"max_cases"					"0"
+	"max_capsules"				"0"
+	"max_souvenir_packages"		"0"
+
+	// how many sticker capsules SkinStop lists: the most popular ones (the early tournaments, then each
+	// Major's Legends capsule, CS20 and a few community ones). 0 = all of them
+	"shop_capsules"				"0"
+
+	// what selling pays (0 = nothing): skins by rarity, knives and gloves, and also stickers, patches and
+	// graffiti (a percent of the skin price of the same rarity), music kits, and cases, capsules, souvenir
+	// packages and agents (a percent of what the star store charges for them)
+	"sell"
+	{
+		"enabled"		"1"
+		"consumer"		"1"
+		"industrial"	"2"
+		"mil_spec"		"5"
+		"restricted"	"10"
+		"classified"	"25"
+		"covert"		"50"
+		"knife_glove"	"150"
+		"sticker_percent"	"25"
+		"music_kit"			"10"
+		"container_percent"	"30"
+		"agent_percent"		"50"
+	}
+
+	// stars earned
+	"kill"				"1"
+	"headshot"			"4"	// on top of the kill
+	"mvp"				"5"
+	"plant"				"3"
+	"defuse"			"3"
+	"match_complete"	"50"
+}
+
+// EXPERIMENTAL: bots get skins. each bot gets a colour theme for the match (red, blue,
+// green, purple and pink, gold and orange, black and white) with a knife and weapons in
+// those colours, using popular skins (AK-47 Redline, AWP Dragon Lore, ...). a new match
+// means new loadouts. works in bot matches started from the game (listen server) and
+// needs the final CS:GO server.dll; gloves are not changed. if the game crashes when a
+// match starts, set this back to 0
+"bot_skins"
+{
+	"enabled"	"1"
+	// also swap the bot's knife for a themed one (a Karambit, Butterfly, ...).
+	// 0 = weapon skins only, the bots keep their normal knife
+	"knives"	"0"
+}
+
+// bots talk in the chat: "gl hf" at the start, reactions when you kill them or they kill you, the bomb, round and match
+// results and "gg" at the end, each one a moment after it happens. they show in the chat with the bot's own name, like
+// real players. printed by the server's own chat function, found in server.dll (Windows, final server.dll only). a game
+// that doesn't match just stays quiet. if the game crashes in a bot match, set this back to 0
+"bot_chat"	"1"
+
+// for debugging the menus: saves the game's UI scripts to csgo_gc/panorama_dump/ and
+// logs what the game thinks about the operation (lines starting with [csgo_gc]).
+// turn it on, start the game, and send the files and log lines
+"panorama_debug"	"1"
+
+// how much further than normal viewmodel_offset_x/y/z can go. 1 = the game's own
+// limits (about -2 to 2), 10 = ten times that, so e.g. "viewmodel_offset_x 15" works.
+// set the numbers in the console as usual once this is on
+"viewmodel_range"	"20"
+
+// remove keys, cases, stickers, etc. after they've been used
+"destroy_used_items"	"1"
+
+// steam related options
+
+// specifies what app id to use for the game. csgo/steam.inf is automatically modified if necessary, and the SteamAppId
+// environment variable is set. when using csgo_gc, this is the only thing you need to modify to switch app ids
+"appid_override"	"4465480" // new csgo appid
+
+// only show servers with the "csgo_gc" tag in the server browser
+"show_csgo_gc_servers_only"	"1"
+
+// make the final CS:GO client show its built-in Overwatch tab with a simulated case
+// this enables the tab UI only; evidence download and verdict submission are not implemented
+"overwatch_enabled"	"0"
+
+// local Source RCON. keep bind_address on localhost unless you use a password.
+// empty password accepts any Source RCON password.
+"rcon"
+{
+	"enabled"		"1"
+	"bind_address"	"127.0.0.1"
+	"port"			"37016"
+	"password"		""
+}
+
+// 0 = don't log anything
+// 1 = log to in-game console
+// 2 = log to in-game console and file (gc_log.txt)
+"log_output"	"1"
