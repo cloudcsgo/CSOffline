@@ -140,6 +140,7 @@ private:
     uint32_t m_banReasonSeen{};
     time_t m_banStart{};
     bool m_banDone{};
+    bool m_banPermanentSeen{};
     std::chrono::steady_clock::time_point m_lastReloadCheck{};
     void ClientRedeemMissionReward(GCMessageRead &messageRead);
     void SendStarsMessage(const std::string &text);

@@ -1372,8 +1372,12 @@ void ClientGC::HandleMessage(uint32_t type, const void *data, uint32_t size)
         switch (messageRead.TypeUnmasked())
         {
         case k_EMsgGCCStrike15_v2_AcknowledgePenalty:
-            // the player pressed OK on the cooldown message, it is over
-            m_banDone = true;
+            // Acknowledging a timed cooldown dismisses it; a permanent local ban
+            // remains active even after the player closes the message.
+            if (!GetConfig().BanPermanent())
+            {
+                m_banDone = true;
+            }
             break;
 
         case k_EMsgGCClientHello:
@@ -2204,15 +2208,25 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
 uint32_t ClientGC::BanSecondsRemaining()
 {
     const GCConfig &config = GetConfig();
-    const uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60;
+    const uint64_t total = static_cast<uint64_t>(config.BanSeconds())
+        + static_cast<uint64_t>(config.BanMinutes()) * 60
+        + static_cast<uint64_t>(config.BanHours()) * 60 * 60;
 
-    // new values start the cooldown over
-    if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen)
+    // New values start the cooldown over. "inf" is represented separately from
+    // a large timed value, so it cannot expire due to integer overflow.
+    if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen
+        || config.BanPermanent() != m_banPermanentSeen)
     {
         m_banTotalSeen = total;
         m_banReasonSeen = config.BanReason();
+        m_banPermanentSeen = config.BanPermanent();
         m_banStart = 0;
         m_banDone = false;
+    }
+
+    if (config.BanPermanent())
+    {
+        return std::numeric_limits<uint32_t>::max();
     }
 
     if (!total || m_banDone)
@@ -2833,7 +2847,7 @@ void ClientGC::LocalPlayerMatchEnd(const LocalMatchResult &result)
         const RankSystemConfig &ranks = GetConfig().RankSystem();
         const char *pointsStat = !strcmp(stat, "wins_competitive") ? "points_competitive"
             : !strcmp(stat, "wins_wingman") ? "points_wingman" : !strcmp(stat, "wins_dangerzone") ? "points_dangerzone" : nullptr;
-        if (ranks.enabled && pointsStat)
+        if (ranks.enabled && pointsStat && GetConfig().PrimeStatus())
         {
             const uint32_t maxRank = !strcmp(pointsStat, "points_dangerzone") ? 15 : 18;
             const uint32_t before = RankFor(pointsStat, maxRank);
