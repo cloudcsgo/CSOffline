@@ -141,6 +141,17 @@ struct BotChatConfig
     bool enabled{ false };
 };
 
+// the star shop's operation (Riptide): values written into the operation on the account. -1 = leave it as it is
+struct OperationConfig
+{
+    int tierUnlocked{ -1 };
+    int premiumTiers{ -1 };
+    int missionsCompleted{ -1 };
+    int stars{ -1 }; // the redeemable balance, the stars the operation store spends
+    int activeMission{ -1 }; // the selected mission card
+    bool freePurchases{ false }; // the operation store takes no stars for anything
+};
+
 // for Platform::Print calls
 enum LogOutput
 {
@@ -206,6 +217,19 @@ public:
     bool PrimeStatus() const { return m_primeStatus; }
 
     bool AccountStatus() const { return m_vacBanned; }
+
+    // shows the game's own "update the game" banner
+    bool GameUpdate() const { return m_gameUpdate; }
+
+    // a matchmaking cooldown shown to the player: seconds + minutes, reason 1-14 picks the game's own text
+    uint32_t BanSeconds() const { return m_banSeconds; }
+    uint32_t BanMinutes() const { return m_banMinutes; }
+    uint32_t BanReason() const { return m_banReason; }
+
+    // csgo/gc/config.vt and csgo/inventory.vt are applied while the game runs
+    bool LiveReload() const { return m_liveReload; }
+
+    const OperationConfig &Operation() const { return m_operation; }
     int CommendedFriendly() const { return m_commendedFriendly; }
     int CommendedTeaching() const { return m_commendedTeaching; }
     int CommendedLeader() const { return m_commendedLeader; }
@@ -280,6 +304,12 @@ private:
     bool m_primeStatus{ true };
 
     bool m_vacBanned{ false };
+    bool m_gameUpdate{ false };
+    uint32_t m_banSeconds{ 0 };
+    uint32_t m_banMinutes{ 0 };
+    uint32_t m_banReason{ 1 };
+    bool m_liveReload{ true };
+    OperationConfig m_operation;
     int m_commendedFriendly{ 0 };
     int m_commendedTeaching{ 0 };
     int m_commendedLeader{ 0 };
@@ -308,3 +338,7 @@ private:
 };
 
 const GCConfig &GetConfig();
+
+// reads csgo/gc/config.vt again when it changed on disk (a file that doesn't parse is ignored).
+// true when the new values were applied. call from the main thread only
+bool ReloadConfigIfChanged();

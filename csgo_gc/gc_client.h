@@ -6,6 +6,9 @@
 #include "star_shop.h"
 #include "career.h"
 
+#include <chrono>
+#include <ctime>
+
 class ClientGC final : public SharedGC
 {
 public:
@@ -21,6 +24,9 @@ public:
     std::string RunRconCommand(std::string command);
     const ItemSchema &GetItemSchema() const { return m_inventory.GetItemSchema(); }
     static std::string RconCommandUsageList();
+
+    // call every frame: applies edits of csgo/gc/config.vt and csgo/inventory.vt while the game runs
+    void LiveReloadTick();
 
 private:
     struct RconRequest
@@ -124,6 +130,17 @@ private:
     void PaySale(uint32_t stars, uint64_t itemId);
     // tells the Case Store screen the current balance
     void PublishStarBalance();
+
+    // the cooldown the config asks for, counted down from when it started (0 = none)
+    uint32_t BanSecondsRemaining();
+    void SendMatchmakingHello();
+    // writes the config's operation block into the account's operation
+    void ApplyOperationConfig(bool send);
+    uint64_t m_banTotalSeen{};
+    uint32_t m_banReasonSeen{};
+    time_t m_banStart{};
+    bool m_banDone{};
+    std::chrono::steady_clock::time_point m_lastReloadCheck{};
     void ClientRedeemMissionReward(GCMessageRead &messageRead);
     void SendStarsMessage(const std::string &text);
     void ApplySticker(GCMessageRead &messageRead);

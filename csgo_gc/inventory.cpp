@@ -148,6 +148,7 @@ Inventory::Inventory(uint64_t steamId)
     , m_version{ InitialInventoryVersion() }
 {
     ReadFromFile();
+    RememberFileTime();
 }
 
 Inventory::~Inventory()
@@ -835,6 +836,112 @@ bool Inventory::WriteToFile() const
         return false;
     }
 
+    // our own save isn't an edit by the player
+    RememberFileTime();
+    return true;
+}
+
+void Inventory::RememberFileTime() const
+{
+    std::error_code error;
+    m_fileTime = std::filesystem::last_write_time(InventoryFilePath, error);
+    m_fileTimeKnown = !error;
+}
+
+bool Inventory::ReloadIfFileChanged(FileReload &reload)
+{
+    std::error_code error;
+    const std::filesystem::file_time_type time = std::filesystem::last_write_time(InventoryFilePath, error);
+    if (error)
+    {
+        return false;
+    }
+
+    if (!m_fileTimeKnown)
+    {
+        m_fileTime = time;
+        m_fileTimeKnown = true;
+        return false;
+    }
+
+    if (time == m_fileTime)
+    {
+        return false;
+    }
+    m_fileTime = time;
+
+    // a half edited file is left alone, it gets another try when it is saved again
+    {
+        KeyValue check{ "inventory" };
+        if (check.ParseFromFileDetailed(InventoryFilePath) != KeyValueFileResult::Success)
+        {
+            Platform::Print("Inventory: %s changed but can't be read yet, keeping the current inventory\n",
+                InventoryFilePath);
+            return false;
+        }
+    }
+
+    ItemMap oldItems = std::move(m_items);
+    std::unordered_map<uint32_t, CSOAccountSeasonalOperation> oldOperations = std::move(m_seasonalOperations);
+
+    m_items.clear();
+    m_seasonalOperations.clear();
+    m_defaultEquips.clear();
+    m_eventFavorites.clear();
+    m_lastHighItemId = 0;
+    m_statsSubscriptionTimeInitiated = 0;
+    m_goldlessCases = 0;
+    m_saveEnabled = true;
+    ReadFromFile();
+
+    for (const auto &[itemId, oldItem] : oldItems)
+    {
+        if (m_items.find(itemId) == m_items.end())
+        {
+            CSOEconItem gone;
+            gone.set_id(itemId);
+            ToSingleObject(reload.destroyed.emplace_back(), gone);
+        }
+    }
+
+    for (const auto &[itemId, item] : m_items)
+    {
+        auto old = oldItems.find(itemId);
+        if (old == oldItems.end())
+        {
+            ToSingleObject(reload.created.emplace_back(), item);
+        }
+        else if (old->second.SerializeAsString() != item.SerializeAsString())
+        {
+            ToSingleObject(reload.updated.emplace_back(), item);
+        }
+    }
+
+    for (const auto &[season, oldOperation] : oldOperations)
+    {
+        if (!m_seasonalOperations.contains(season))
+        {
+            CSOAccountSeasonalOperation gone;
+            gone.set_season_value(season);
+            ToSingleObject(reload.destroyed.emplace_back(), SOTypeAccountSeasonalOperation, gone);
+        }
+    }
+
+    for (const auto &[season, operation] : m_seasonalOperations)
+    {
+        auto old = oldOperations.find(season);
+        if (old == oldOperations.end())
+        {
+            ToSingleObject(reload.created.emplace_back(), SOTypeAccountSeasonalOperation, operation);
+        }
+        else if (old->second.SerializeAsString() != operation.SerializeAsString())
+        {
+            ToSingleObject(reload.updated.emplace_back(), SOTypeAccountSeasonalOperation, operation);
+        }
+    }
+
+    Platform::Print("Inventory: %s reloaded (%zu removed, %zu added, %zu changed)\n", InventoryFilePath,
+        reload.destroyed.size(), reload.created.size(), reload.updated.size());
     return true;
 }
 
@@ -3113,6 +3220,51 @@ bool Inventory::EnsureOperation(uint32_t season, StarChange &change)
     m_seasonalOperations.emplace(season, operation);
     change.operationCreated = true;
     return true;
+}
+
+bool Inventory::ApplyOperationOverrides(uint32_t season, int tierUnlocked, int premiumTiers,
+    int missionsCompleted, int stars, int activeMission, StarChange &change)
+{
+    if (!EnsureOperation(season, change))
+    {
+        return false;
+    }
+
+    CSOAccountSeasonalOperation &operation = m_seasonalOperations[season];
+    bool changed = change.operationCreated;
+
+    if (tierUnlocked >= 0 && operation.tier_unlocked() != static_cast<uint32_t>(tierUnlocked))
+    {
+        operation.set_tier_unlocked(static_cast<uint32_t>(tierUnlocked));
+        changed = true;
+    }
+    if (premiumTiers >= 0 && operation.premium_tiers() != static_cast<uint32_t>(premiumTiers))
+    {
+        operation.set_premium_tiers(static_cast<uint32_t>(premiumTiers));
+        changed = true;
+    }
+    if (missionsCompleted >= 0 && operation.missions_completed() != static_cast<uint32_t>(missionsCompleted))
+    {
+        operation.set_missions_completed(static_cast<uint32_t>(missionsCompleted));
+        changed = true;
+    }
+    if (stars >= 0 && operation.redeemable_balance() != static_cast<uint32_t>(stars))
+    {
+        operation.set_redeemable_balance(static_cast<uint32_t>(stars));
+        changed = true;
+    }
+    if (activeMission >= 0 && operation.mission_id() != static_cast<uint32_t>(activeMission))
+    {
+        operation.set_mission_id(static_cast<uint32_t>(activeMission));
+        changed = true;
+    }
+
+    if (changed)
+    {
+        ToSingleObject(change.operation, SOTypeAccountSeasonalOperation, operation);
+        WriteToFile();
+    }
+    return changed;
 }
 
 bool Inventory::AddStars(uint32_t season, uint32_t amount, StarChange &change)

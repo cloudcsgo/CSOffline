@@ -31,6 +31,7 @@ enum class GCEvent
     LocalPlayerDeath, // sent to client gc when the local player dies
     LocalNemesisNamed, // sent to client gc, buffer contains the bot name (text)
     LocalNemesisSlain, // sent to client gc, buffer contains the bot name (text)
+    LiveReloadTick, // sent to client gc about once a second from the main thread, applies edited config and inventory files
 };
 
 struct EventData

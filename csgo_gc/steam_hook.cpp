@@ -2160,6 +2160,15 @@ static void Hk_SteamAPI_RunCallbacks()
 
     if (s_clientGC)
     {
+        // csgo/gc/config.vt and csgo/inventory.vt are checked on the gc thread, about once a second
+        static std::chrono::steady_clock::time_point s_lastLiveReloadPost{};
+        const std::chrono::steady_clock::time_point liveReloadNow = std::chrono::steady_clock::now();
+        if (liveReloadNow - s_lastLiveReloadPost >= std::chrono::seconds(1))
+        {
+            s_lastLiveReloadPost = liveReloadNow;
+            s_clientGC->m_gc.PostToGC(GCEvent::LiveReloadTick, 0, nullptr, 0);
+        }
+
         // Steam may recycle generic interface objects while processing its
         // own callbacks (the store authorization flow does this in practice).
         s_clientGC->m_networking.SetNetworkingMessages(GetSteamNetworkingMessages(

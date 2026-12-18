@@ -3,12 +3,58 @@
 #include "keyvalue.h"
 #include "random.h"
 
+#include <filesystem>
+#include <system_error>
+
 constexpr const char *ConfigFilePath = "csgo/gc/config.vt";
 
-const GCConfig &GetConfig()
+static GCConfig &ConfigInstance()
 {
     static GCConfig instance;
     return instance;
+}
+
+const GCConfig &GetConfig()
+{
+    return ConfigInstance();
+}
+
+bool ReloadConfigIfChanged()
+{
+    static bool known = false;
+    static std::filesystem::file_time_type knownTime;
+
+    std::error_code error;
+    const std::filesystem::file_time_type time = std::filesystem::last_write_time(ConfigFilePath, error);
+    if (error)
+    {
+        // no file, keep what we have
+        return false;
+    }
+
+    if (!known)
+    {
+        known = true;
+        knownTime = time;
+        return false;
+    }
+
+    if (time == knownTime)
+    {
+        return false;
+    }
+    knownTime = time;
+
+    // a half edited file must not reset everything to defaults
+    KeyValue check{ "config" };
+    if (!check.ParseFromFile(ConfigFilePath))
+    {
+        Platform::Print("config: %s changed but doesn't parse, keeping the old values\n", ConfigFilePath);
+        return false;
+    }
+
+    ConfigInstance() = GCConfig{};
+    return true;
 }
 
 GCConfig::GCConfig()
@@ -241,6 +287,30 @@ GCConfig::GCConfig()
     }
 
     m_vacBanned = config.GetNumber("vac_banned", m_vacBanned);
+
+    m_gameUpdate = config.GetNumber("game_update", m_gameUpdate);
+    m_banSeconds = config.GetNumber("ban_seconds", m_banSeconds);
+    m_banMinutes = config.GetNumber("ban_minutes", m_banMinutes);
+    m_banReason = config.GetNumber("ban_reason", m_banReason);
+    if (m_banReason < 1)
+    {
+        m_banReason = 1;
+    }
+    else if (m_banReason > 14)
+    {
+        m_banReason = 14;
+    }
+    m_liveReload = config.GetNumber("live_reload", m_liveReload);
+
+    if (const KeyValue *operation = config.GetSubkey("operation"))
+    {
+        m_operation.tierUnlocked = operation->GetNumber("tier_unlocked", m_operation.tierUnlocked);
+        m_operation.premiumTiers = operation->GetNumber("premium_tiers", m_operation.premiumTiers);
+        m_operation.missionsCompleted = operation->GetNumber("missions_completed", m_operation.missionsCompleted);
+        m_operation.stars = operation->GetNumber("stars", m_operation.stars);
+        m_operation.activeMission = operation->GetNumber("active_mission", m_operation.activeMission);
+        m_operation.freePurchases = operation->GetNumber("free_purchases", m_operation.freePurchases);
+    }
     m_commendedFriendly = config.GetNumber("cmd_friendly", m_commendedFriendly);
     m_commendedTeaching = config.GetNumber("cmd_teaching", m_commendedTeaching);
     m_commendedLeader = config.GetNumber("cmd_leader", m_commendedLeader);

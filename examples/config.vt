@@ -11,6 +11,33 @@
 }
 
 "vac_banned"	"0"
+
+// shows the game's own "update the game" banner in the main menu (1 = on)
+"game_update"	"0"
+
+// a matchmaking cooldown, shown with the game's own message and timer: ban_seconds + ban_minutes
+// (0 and 0 = no ban). ban_reason picks the game's text, 1-14. the timer starts when the game starts or
+// when you change these values, and pressing OK on the message ends it
+"ban_seconds"	"0"
+"ban_minutes"	"0"
+"ban_reason"	"1"
+
+// 1 = edits of this file and of csgo/inventory.vt are applied while the game runs, no restart. cases,
+// prices and everything else that edits items_game.txt (custom_cases.vt, price_sheet.vt, ...) still need
+// a restart. an unfinished edit that doesn't parse is ignored until it does
+"live_reload"	"1"
+
+// the operation of the star shop (needs "star_shop" on). a number is written into the account's
+// operation each time this file is applied, -1 or leaving the line out keeps what the account has
+"operation"
+{
+	"tier_unlocked"		"-1"	// operation level (the coin's tiers)
+	"premium_tiers"		"-1"
+	"missions_completed"	"-1"
+	"active_mission"		"-1"	// the selected mission card
+	"stars"				"-1"	// star balance, what the operation store spends
+	"free_purchases"		"0"	// 1 = the operation store takes everything without charging stars
+}
 "cmd_friendly"	"14"
 "cmd_teaching"	"23"
 "cmd_leader"	"12"

@@ -519,6 +519,10 @@ void ClientGC::HandleEvent(GCEvent type, uint64_t id, const std::vector<uint8_t>
         m_career.RecordDeath();
         break;
 
+    case GCEvent::LiveReloadTick:
+        LiveReloadTick();
+        break;
+
     case GCEvent::LocalNemesisNamed:
     case GCEvent::LocalNemesisSlain:
         LocalNemesis(type == GCEvent::LocalNemesisSlain, std::string{ buffer.begin(), buffer.end() });
@@ -1367,6 +1371,11 @@ void ClientGC::HandleMessage(uint32_t type, const void *data, uint32_t size)
     {
         switch (messageRead.TypeUnmasked())
         {
+        case k_EMsgGCCStrike15_v2_AcknowledgePenalty:
+            // the player pressed OK on the cooldown message, it is over
+            m_banDone = true;
+            break;
+
         case k_EMsgGCClientHello:
             OnClientHello(messageRead);
             break;
@@ -2178,6 +2187,124 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     message.mutable_commendation()->set_cmd_leader(GetConfig().CommendedLeader());
     message.set_player_level(m_inventory.PlayerLevel());
     message.set_player_cur_xp(NativeXp());
+
+    // config: ban_seconds / ban_minutes / ban_reason
+    const uint32_t banRemaining = BanSecondsRemaining();
+    message.set_penalty_seconds(banRemaining);
+    message.set_penalty_reason(banRemaining ? GetConfig().BanReason() : 0);
+
+    // config: game_update. a required version above the client's own is what makes it show "update the game"
+    if (GetConfig().GameUpdate())
+    {
+        message.mutable_global_stats()->set_required_appid_version(2000000000u);
+        message.mutable_global_stats()->set_required_appid_version2(2000000000u);
+    }
+}
+
+uint32_t ClientGC::BanSecondsRemaining()
+{
+    const GCConfig &config = GetConfig();
+    const uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60;
+
+    // new values start the cooldown over
+    if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen)
+    {
+        m_banTotalSeen = total;
+        m_banReasonSeen = config.BanReason();
+        m_banStart = 0;
+        m_banDone = false;
+    }
+
+    if (!total || m_banDone)
+    {
+        return 0;
+    }
+
+    const time_t now = time(nullptr);
+    if (!m_banStart)
+    {
+        m_banStart = now;
+    }
+
+    const uint64_t elapsed = now > m_banStart ? static_cast<uint64_t>(now - m_banStart) : 0;
+    if (elapsed >= total)
+    {
+        return 0;
+    }
+
+    return static_cast<uint32_t>(std::min<uint64_t>(total - elapsed, 0xffffffffull));
+}
+
+void ClientGC::SendMatchmakingHello()
+{
+    CMsgGCCStrike15_v2_MatchmakingGC2ClientHello matchmakingHello;
+    BuildMatchmakingHello(matchmakingHello);
+    SendMessageToGame(false, k_EMsgGCCStrike15_v2_MatchmakingGC2ClientHello, matchmakingHello);
+}
+
+void ClientGC::ApplyOperationConfig(bool send)
+{
+    const OperationConfig &operation = GetConfig().Operation();
+    if (operation.tierUnlocked < 0 && operation.premiumTiers < 0 && operation.missionsCompleted < 0
+        && operation.stars < 0 && operation.activeMission < 0)
+    {
+        return;
+    }
+
+    const std::optional<uint32_t> season = StarSeason();
+    if (!season)
+    {
+        return;
+    }
+
+    Inventory::StarChange change;
+    if (m_inventory.ApplyOperationOverrides(*season, operation.tierUnlocked, operation.premiumTiers,
+            operation.missionsCompleted, operation.stars, operation.activeMission, change)
+        && send)
+    {
+        PublishStarChange(change);
+    }
+}
+
+void ClientGC::LiveReloadTick()
+{
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    if (now - m_lastReloadCheck < std::chrono::seconds(1))
+    {
+        return;
+    }
+    m_lastReloadCheck = now;
+
+    if (!GetConfig().LiveReload())
+    {
+        return;
+    }
+
+    if (ReloadConfigIfChanged())
+    {
+        Platform::Print("Live reload: config applied\n");
+        ApplyOperationConfig(true);
+        SendMatchmakingHello();
+        PublishStarBalance();
+    }
+
+    Inventory::FileReload reload;
+    if (m_inventory.ReloadIfFileChanged(reload))
+    {
+        for (const CMsgSOSingleObject &message : reload.destroyed)
+        {
+            SendMessageToGame(true, k_ESOMsg_Destroy, message);
+        }
+        for (const CMsgSOSingleObject &message : reload.created)
+        {
+            SendMessageToGame(true, k_ESOMsg_Create, message);
+        }
+        for (const CMsgSOSingleObject &message : reload.updated)
+        {
+            SendMessageToGame(true, k_ESOMsg_Update, message);
+        }
+        PublishStarBalance();
+    }
 }
 
 void ClientGC::BuildClientWelcome(CMsgClientWelcome &message, const CMsgClientHello &hello,
@@ -2336,6 +2463,7 @@ void ClientGC::SendRankUpdate()
 
 void ClientGC::OnClientHello(GCMessageRead &messageRead)
 {
+    ApplyOperationConfig(false);
     PublishStarBalance();
     CMsgClientHello hello;
     if (!messageRead.ReadProtobuf(hello))
@@ -3350,6 +3478,11 @@ uint32_t ClientGC::StarBalance() const
 
 uint64_t ClientGC::StarCost(const std::vector<PendingStoreLineItem> &lineItems) const
 {
+    if (GetConfig().Operation().freePurchases)
+    {
+        return 0; // config: operation { free_purchases }
+    }
+
     if (!StarSeason())
     {
         return 0; // no operation in the schema, nothing to pay with, so it stays free

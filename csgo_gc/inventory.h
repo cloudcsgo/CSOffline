@@ -4,6 +4,8 @@
 #include "item_schema.h"
 #include "random.h"
 
+#include <filesystem>
+
 class KeyValue;
 
 using ItemMap = std::unordered_map<uint64_t, CSOEconItem>;
@@ -95,6 +97,18 @@ public:
     bool UseItem(uint64_t itemId, UseItemResult &result);
     bool SelectSeasonalMissionCard(uint32_t seasonValue, uint32_t missionCardId,
         CMsgSOSingleObject &update);
+
+    // what changed when csgo/inventory.vt was edited while the game runs
+    struct FileReload
+    {
+        std::vector<CMsgSOSingleObject> destroyed;
+        std::vector<CMsgSOSingleObject> created;
+        std::vector<CMsgSOSingleObject> updated;
+    };
+
+    // reads the inventory file again if somebody else changed it (a file that doesn't parse is ignored).
+    // true when it was reloaded; the messages bring the game's cache up to date
+    bool ReloadIfFileChanged(FileReload &reload);
 
     bool UnlockCrate(uint64_t crateId,
         uint64_t keyId,
@@ -252,6 +266,10 @@ public:
     };
 
     uint32_t Stars(uint32_t season) const;
+    // writes the values of the config's operation block into the operation (-1 = leave it). creates the
+    // operation when there is none. true if anything changed
+    bool ApplyOperationOverrides(uint32_t season, int tierUnlocked, int premiumTiers, int missionsCompleted,
+        int stars, int activeMission, StarChange &change);
     bool AddStars(uint32_t season, uint32_t amount, StarChange &change);
     // fails without changing anything if there aren't enough stars
     bool SpendStars(uint32_t season, uint32_t amount, CMsgSOSingleObject &operationUpdate);
@@ -371,5 +389,8 @@ private:
     std::vector<CSOEconDefaultEquippedDefinitionInstanceClient> m_defaultEquips;
     std::set<uint64_t> m_eventFavorites;
     bool m_saveEnabled{ true };
+    void RememberFileTime() const;
+    mutable std::filesystem::file_time_type m_fileTime{};
+    mutable bool m_fileTimeKnown{ false };
     uint32_t m_goldlessCases{};
 };
