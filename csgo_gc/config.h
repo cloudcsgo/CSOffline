@@ -14,7 +14,7 @@ struct RarityWeight
 // and the guaranteedAt-th gold-less case is always a gold
 struct CasePityConfig
 {
-    bool enabled{ false };
+    bool enabled{ true };
     uint32_t softStart{ 25 };
     uint32_t guaranteedAt{ 50 };
     // while waiting for a gold, Restricted/Classified/Covert get more likely:
@@ -184,7 +184,7 @@ struct MatchBansConfig
 struct OperationConfig
 {
     bool active{ true }; // the operation and its store are on
-    bool instantMissions{ true }; // picking a mission completes it right away
+    bool instantMissions{ false }; // picking a mission completes it right away (the example config turns it on)
     uint32_t missionStars{ 5 }; // the stars a mission gives when it completes
     int tierUnlocked{ -1 };
     int premiumTiers{ -1 };

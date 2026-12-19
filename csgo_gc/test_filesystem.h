@@ -45,6 +45,8 @@ inline void RemoveDirectory(const char *path)
 
 inline void RemoveGcDirectory()
 {
+    RemoveFile("csgo/gc/match_history.vt");
+    RemoveFile("csgo/gc/ban.vt");
     RemoveDirectory("csgo/gc");
     RemoveDirectory("csgo");
 }

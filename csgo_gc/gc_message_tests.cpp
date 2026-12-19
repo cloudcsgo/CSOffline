@@ -3778,7 +3778,7 @@ static bool GoldTradeUpContractsProduceKnives()
             && covert.destroyCount == 5 && covert.created
             && covert.createdItem.def_index() == 507
             && covert.createdItem.quality() == ItemSchema::QualityUnusual
-            && covert.createdItem.rarity() == ItemSchema::RarityImmortal // knives are shown as Contraband (gold), not Covert, so the trade-up lists skip them
+            && covert.createdItem.rarity() == ItemSchema::RarityAncient // knives keep their own (red) rarity
             && FindAttributeUint32(covert.createdItem, ItemSchema::AttributeTexturePrefab, paintKit) && paintKit == 44
             && FindAttributeFloat(covert.createdItem, ItemSchema::AttributeTextureWear, covertWear)
             && std::fabs(covertWear - 0.2f) < 0.0001f;
