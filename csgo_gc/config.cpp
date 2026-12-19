@@ -297,6 +297,8 @@ GCConfig::GCConfig()
 
     m_gameUpdate = config.GetNumber("game_update", m_gameUpdate);
     m_haveConnection = config.GetNumber("have_connection", m_haveConnection);
+    m_fakeMM = config.GetNumber("fake_mm", m_fakeMM);
+    m_currentMajor = std::clamp<int>(config.GetNumber("current_major", m_currentMajor), 0, 64);
     m_banSeconds = config.GetNumber("ban_seconds", m_banSeconds);
     m_banMinutes = config.GetNumber("ban_minutes", m_banMinutes);
     m_banHours = config.GetNumber("ban_hours", m_banHours);

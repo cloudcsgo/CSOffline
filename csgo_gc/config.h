@@ -225,6 +225,14 @@ public:
     // "connecting to the CS:GO network" by never answering its hello
     bool HaveConnection() const { return m_haveConnection; }
 
+    // fake matchmaking in the Play menu: search, wait 20 seconds, then show the match-found
+    // plate for the selected map and start that map locally with bots
+    bool FakeMM() const { return m_fakeMM; }
+
+    // tournament event id advertised to the client; drives the in-game Major
+    // store tab and its event pages (21 = current major by default)
+    int CurrentMajor() const { return m_currentMajor; }
+
     // a matchmaking cooldown shown to the player: seconds + minutes + hours, reason 1-14 picks the game's own text
     uint32_t BanSeconds() const { return m_banSeconds; }
     uint32_t BanMinutes() const { return m_banMinutes; }
@@ -311,6 +319,8 @@ private:
     bool m_vacBanned{ false };
     bool m_gameUpdate{ false };
     bool m_haveConnection{ true };
+    bool m_fakeMM{ true };
+    int m_currentMajor{ 21 };
     uint32_t m_banSeconds{ 0 };
     uint32_t m_banMinutes{ 0 };
     uint32_t m_banHours{ 0 };

@@ -17,6 +17,19 @@
 "player_level"	"1"
 "player_cur_xp"	"0"
 
+// connection/update banners shown to the game client
+// have_connection: 1 (default) connects normally, 0 leaves the game stuck on
+// "connecting to the CS:GO network" and the GC never answers the client hello
+"have_connection"	"1"
+// fake_mm: pressing Start Match in the Play menu waits 20 seconds, then shows the
+// match-found plate for the map selected in the menu and starts that map locally with bots
+"fake_mm"	"1"
+// current_major: tournament event id the client shows in the Major store tab
+// (21 = current major). 0 hides the tab, 20 was the old RMR 2020 event
+"current_major"	"21"
+// game_update: 1 makes the client show its built-in "update the game" banner
+"game_update"	"0"
+
 // 1 reports the account as prime (unchanged behavior), 0 reports it as non-prime
 "prime_status"	"1"
 
@@ -308,13 +321,6 @@
 
 // remove keys, cases, stickers, etc. after they've been used
 "destroy_used_items"	"1"
-
-// connection/update banners shown to the game client
-// have_connection: 1 (default) connects normally, 0 leaves the game stuck on
-// "connecting to the CS:GO network" and the GC never answers the client hello
-"have_connection"	"1"
-// game_update: 1 makes the client show its built-in "update the game" banner
-"game_update"	"0"
 
 // matchmaking cooldown shown to the player. seconds + minutes + hours add up;
 // all zero (or the keys missing) means no cooldown and no "cooldown lifted" popup.

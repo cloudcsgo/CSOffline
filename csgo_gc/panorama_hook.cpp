@@ -623,6 +623,195 @@ function CsgoGcDifficulty( chosen )
     return 1;
 }
 
+
+int PanoramaHook::PatchFakeMM(std::string &source)
+{
+    // add the fake matchmaking helpers next to StartSearch, then make StartSearch arm the
+    // 20 second timer. the helpers use the Play menu's own map list so the map that is
+    // selected in the menu is the one that gets played
+    const std::string marker = "function StartSearch";
+    const size_t pos = source.find(marker);
+    if (pos == std::string::npos)
+    {
+        return 0;
+    }
+
+    const std::string helpers = R"js(
+	// ===== csgo_gc fake matchmaking =====
+	function CsgoGcFakeMMMapName( name )
+	{
+		if ( !name )
+		{
+			return 'de_dust2';
+		}
+		if ( name.indexOf( 'mg_' ) === 0 )
+		{
+			name = name.substr( 3 );
+		}
+		return name;
+	}
+
+	function CsgoGcFakeMMSelectedMap()
+	{
+		try
+		{
+			var list = _GetMapListForServerTypeAndGameMode( m_activeMapGroupSelectionPanelID ) || [];
+			for ( var i = 0; i < list.length; i++ )
+			{
+				var panel = list[ i ];
+				var name = panel.GetAttributeString( 'mapname', '' );
+				if ( !name || !panel.checked )
+				{
+					continue;
+				}
+				try
+				{
+					var details = GetMGDetails( name );
+					if ( details && details.maps )
+					{
+						var keys = Object.keys( details.maps );
+						if ( keys.length )
+						{
+							name = keys[ 0 ];
+						}
+					}
+				}
+				catch ( e ) {}
+				return CsgoGcFakeMMMapName( name );
+			}
+		}
+		catch ( e ) {}
+
+		try
+		{
+			var settings = LobbyAPI.GetSessionSettings();
+			if ( settings && settings.game )
+			{
+				if ( settings.game.map )
+				{
+					return CsgoGcFakeMMMapName( settings.game.map );
+				}
+				if ( settings.game.mapgroupname )
+				{
+					var groups = String( settings.game.mapgroupname ).split( ',' );
+					if ( groups.length )
+					{
+						return CsgoGcFakeMMMapName( groups[ 0 ] );
+					}
+				}
+			}
+		}
+		catch ( e ) {}
+
+		return 'de_dust2';
+	}
+
+	function CsgoGcFakeMMMode()
+	{
+		var type = 0;
+		var mode = 1;
+		var skirmish = 0;
+		var players = 10;
+		try
+		{
+			var settings = LobbyAPI.GetSessionSettings();
+			var name = settings && settings.game ? settings.game.mode : '';
+			var group = settings && settings.game && settings.game.mapgroupname ? String( settings.game.mapgroupname ).toLowerCase() : '';
+			if ( name === 'casual' ) { type = 0; mode = 0; }
+			else if ( name === 'competitive' ) { type = 0; mode = 1; }
+			else if ( name === 'scrimcomp2v2' ) { type = 0; mode = 2; players = 4; }
+			else if ( name === 'deathmatch' ) { type = 1; mode = 2; }
+			else if ( name === 'gungameprogressive' ) { type = 1; mode = 0; }
+			else if ( name === 'gungametrbomb' ) { type = 1; mode = 1; }
+			else if ( name === 'flyingscoutsman' ) { type = 1; mode = 3; }
+			else if ( name === 'survival' ) { type = 6; mode = 0; }
+			else if ( name === 'coopmission' ) { type = 4; mode = 1; players = 2; }
+			else if ( name === 'cooperative' ) { type = 4; mode = 0; }
+			else if ( name === 'skirmish_retakes' ) { skirmish = 12; }
+			else if ( name === 'skirmish' )
+			{
+				if ( group.indexOf( 'retakes' ) >= 0 ) { skirmish = 12; }
+				else if ( group.indexOf( 'flyingscoutsman' ) >= 0 ) { skirmish = 3; }
+				else if ( group.indexOf( 'armsrace' ) >= 0 ) { skirmish = 10; }
+				else if ( group.indexOf( 'demolition' ) >= 0 ) { skirmish = 11; }
+			}
+		}
+		catch ( e ) {}
+		return { type: type, mode: mode, skirmish: skirmish, players: players };
+	}
+
+	function CsgoGcFakeMMBots( count, attempt )
+	{
+		attempt = attempt || 0;
+		if ( attempt > 120 )
+		{
+			try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+			return;
+		}
+		var playing = false;
+		try { playing = FriendsListAPI.IsLocalPlayerPlayingMatch(); } catch ( e ) {}
+		if ( playing )
+		{
+			try { GameInterfaceAPI.ConsoleCommand( 'bot_quota_mode fill' ); } catch ( e ) {}
+			try { GameInterfaceAPI.ConsoleCommand( 'bot_quota ' + count ); } catch ( e ) {}
+			try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+			return;
+		}
+		$.Schedule( 1.0, function() { CsgoGcFakeMMBots( count, attempt + 1 ); } );
+	}
+
+	function CsgoGcFakeMMLaunch()
+	{
+		var map = CsgoGcFakeMMSelectedMap();
+		var mode = CsgoGcFakeMMMode();
+		try { $.DispatchEvent( 'DismissAllContextMenus' ); } catch ( e ) {}
+		try { $.DispatchEvent( 'CloseAcceptPopup' ); } catch ( e ) {}
+		try { $.DispatchEvent( 'UIPopupButtonClicked', '' ); } catch ( e ) {}
+		try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+		try { LobbyAPI.StopMatchmaking(); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'game_type ' + mode.type ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'game_mode ' + mode.mode ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'sv_skirmish_id ' + mode.skirmish ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'map ' + map ); } catch ( e ) {}
+		CsgoGcFakeMMBots( mode.players, 0 );
+	}
+
+	function CsgoGcFakeMMStart()
+	{
+		try { if ( m_serverSetting !== 'official' ) { return; } } catch ( e ) {}
+		var map = CsgoGcFakeMMSelectedMap();
+		try
+		{
+			if ( typeof PartyMenu !== 'undefined' && PartyMenu.ShowMatchAcceptPopUp )
+			{
+				PartyMenu.ShowMatchAcceptPopUp( map );
+			}
+			else
+			{
+				UiToolkitAPI.ShowGlobalCustomLayoutPopupParameters(
+					'',
+					'file://{resources}/layout/popups/popup_accept_match.xml',
+					'map_and_isreconnect=' + map + ',true'
+				);
+			}
+		}
+		catch ( e ) {}
+		$.Schedule( 3.0, CsgoGcFakeMMLaunch );
+	}
+	// ===== /csgo_gc fake matchmaking =====
+
+)js";
+    source.insert(pos, helpers);
+
+    const size_t brace = source.find('{', pos + helpers.size());
+    if (brace == std::string::npos)
+    {
+        return 0;
+    }
+    source.insert(brace + 1, "\n\t$.Schedule( 20.0, CsgoGcFakeMMStart );");
+    return 1;
+}
+
 int PanoramaHook::PatchBotPingAdapter(std::string &source)
 {
     // GetPlayerPing: function _GetPlayerPing ( xuid ) {return _APIAccessor( GameStateAPI.GetPlayerPing( xuid ), k_GetPlayerPing, xuid );},
@@ -2287,11 +2476,22 @@ void __fastcall Hk_RunScript(void *engine, void *edx, void *panel, const char *s
         }
     }
 
-    if (GetConfig().BotDifficultyByRank() && PathIsFile(path, "mainmenu_play.js"))
+    if ((GetConfig().BotDifficultyByRank() || GetConfig().FakeMM()) && PathIsFile(path, "mainmenu_play.js"))
     {
         std::string patched = source;
-        const bool changed = PanoramaHook::PatchBotDifficulty(patched) != 0;
-        Platform::Print("Panorama: bot difficulty by rank %s\n", changed ? "added to the Play menu" : "not added, mainmenu_play.js didn't match");
+        bool changed = false;
+        if (GetConfig().BotDifficultyByRank())
+        {
+            const bool difficulty = PanoramaHook::PatchBotDifficulty(patched) != 0;
+            Platform::Print("Panorama: bot difficulty by rank %s\n", difficulty ? "added to the Play menu" : "not added, mainmenu_play.js didn't match");
+            changed |= difficulty;
+        }
+        if (GetConfig().FakeMM())
+        {
+            const bool fake = PanoramaHook::PatchFakeMM(patched) != 0;
+            Platform::Print("Panorama: fake matchmaking %s\n", fake ? "added to the Play menu" : "not added, mainmenu_play.js didn't match");
+            changed |= fake;
+        }
         if (changed)
         {
             s_originalRunScript(engine, edx, panel, patched.c_str(), path, line, column, arg6, arg7);

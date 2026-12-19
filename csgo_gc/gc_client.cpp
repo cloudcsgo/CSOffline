@@ -2178,7 +2178,9 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     // and show "Game update required" when the advertised version is newer than their own.
     message.mutable_global_stats()->set_pricesheet_version(PriceSheetVersion);
     message.mutable_global_stats()->set_twitch_streams_version(2);
-    message.mutable_global_stats()->set_active_tournament_eventid(21);
+    // active tournament event (config: current_major, default 21) drives the
+    // in-game Major store tab and its event pages (20 was the old RMR 2020 event)
+    message.mutable_global_stats()->set_active_tournament_eventid(static_cast<uint32_t>(GetConfig().CurrentMajor()));
     message.mutable_global_stats()->set_active_survey_id(0);
 
     message.set_vac_banned(GetConfig().AccountStatus());
