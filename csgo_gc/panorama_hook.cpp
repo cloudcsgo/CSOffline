@@ -823,13 +823,6 @@ int PanoramaHook::PatchFakeMM(std::string &source)
 		CsgoGcFakeMMBots( mode.players, 0 );
 	}
 
-	function CsgoGcFakeMMAccepted()
-	{
-		// the plate already shows the accepted players for a moment, then the match starts
-		$.Schedule( 2.5, CsgoGcFakeMMLaunch );
-	}
-	$.RegisterForUnhandledEvent( 'CsgoGcFakeMMAccepted', CsgoGcFakeMMAccepted );
-
 	function CsgoGcFakeMMStart()
 	{
 		try { if ( m_serverSetting !== 'official' ) { return; } } catch ( e ) {}
@@ -881,18 +874,126 @@ int PanoramaHook::PatchFakeMMPopup(std::string &source)
         }
     }
 
-    // a stock popup only reports the accept to the GC and waits for it. tell the Play menu instead so
-    // the local match is started
+    // a stock popup only reports the accept to the GC and waits for it, which never answers. start the
+    // local match here instead (panorama rejects made up event names, so nothing is passed between scripts)
     if (source.find("simulateOtherPlayers") == std::string::npos)
     {
         source += R"js(
 
-// ===== csgo_gc fake matchmaking: accept starts the local match =====
+// ===== csgo_gc fake matchmaking: accepting starts the local match =====
 ( function()
 {
+	function MapName( name )
+	{
+		if ( !name )
+		{
+			return 'de_dust2';
+		}
+		if ( name.indexOf( 'mg_' ) === 0 )
+		{
+			name = name.substr( 3 );
+		}
+		return name;
+	}
+
+	function CurrentMap()
+	{
+		try
+		{
+			var settings = $.GetContextPanel().GetAttributeString( 'map_and_isreconnect', '' );
+			var map = MapName( String( settings ).split( ',' )[ 0 ] );
+			if ( map )
+			{
+				return map;
+			}
+		}
+		catch ( e ) {}
+		try
+		{
+			var session = LobbyAPI.GetSessionSettings();
+			if ( session && session.game && session.game.map )
+			{
+				return MapName( session.game.map );
+			}
+		}
+		catch ( e ) {}
+		return 'de_dust2';
+	}
+
+	function GameValues()
+	{
+		var type = 0;
+		var mode = 1;
+		var skirmish = 0;
+		var players = 10;
+		try
+		{
+			var settings = LobbyAPI.GetSessionSettings();
+			var name = settings && settings.game ? settings.game.mode : '';
+			var group = settings && settings.game && settings.game.mapgroupname ? String( settings.game.mapgroupname ).toLowerCase() : '';
+			if ( name === 'casual' ) { type = 0; mode = 0; }
+			else if ( name === 'competitive' ) { type = 0; mode = 1; }
+			else if ( name === 'scrimcomp2v2' ) { type = 0; mode = 2; players = 4; }
+			else if ( name === 'deathmatch' ) { type = 1; mode = 2; }
+			else if ( name === 'gungameprogressive' ) { type = 1; mode = 0; }
+			else if ( name === 'gungametrbomb' ) { type = 1; mode = 1; }
+			else if ( name === 'flyingscoutsman' ) { type = 1; mode = 3; }
+			else if ( name === 'survival' ) { type = 6; mode = 0; }
+			else if ( name === 'coopmission' ) { type = 4; mode = 1; players = 2; }
+			else if ( name === 'cooperative' ) { type = 4; mode = 0; }
+			else if ( name === 'skirmish_retakes' ) { skirmish = 12; }
+			else if ( name === 'skirmish' )
+			{
+				if ( group.indexOf( 'retakes' ) >= 0 ) { skirmish = 12; }
+				else if ( group.indexOf( 'flyingscoutsman' ) >= 0 ) { skirmish = 3; }
+				else if ( group.indexOf( 'armsrace' ) >= 0 ) { skirmish = 10; }
+				else if ( group.indexOf( 'demolition' ) >= 0 ) { skirmish = 11; }
+			}
+		}
+		catch ( e ) {}
+		return { type: type, mode: mode, skirmish: skirmish, players: players };
+	}
+
+	function Bots( count, attempt )
+	{
+		attempt = attempt || 0;
+		if ( attempt > 120 )
+		{
+			try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+			return;
+		}
+		var playing = false;
+		try { playing = FriendsListAPI.IsLocalPlayerPlayingMatch(); } catch ( e ) {}
+		if ( playing )
+		{
+			try { GameInterfaceAPI.ConsoleCommand( 'bot_quota_mode fill' ); } catch ( e ) {}
+			try { GameInterfaceAPI.ConsoleCommand( 'bot_quota ' + count ); } catch ( e ) {}
+			try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+			return;
+		}
+		$.Schedule( 1.0, function() { Bots( count, attempt + 1 ); } );
+	}
+
+	function Launch()
+	{
+		var map = CurrentMap();
+		var values = GameValues();
+		try { $.DispatchEvent( 'DismissAllContextMenus' ); } catch ( e ) {}
+		try { $.DispatchEvent( 'CloseAcceptPopup' ); } catch ( e ) {}
+		try { $.DispatchEvent( 'UIPopupButtonClicked', '' ); } catch ( e ) {}
+		try { UiToolkitAPI.CloseAllVisiblePopups(); } catch ( e ) {}
+		try { LobbyAPI.StopMatchmaking(); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'game_type ' + values.type ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'game_mode ' + values.mode ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'sv_skirmish_id ' + values.skirmish ); } catch ( e ) {}
+		try { GameInterfaceAPI.ConsoleCommand( 'map ' + map ); } catch ( e ) {}
+		Bots( values.players, 0 );
+	}
+
+	// the plate counts the accepted players up for a moment, then the match starts
 	$.RegisterForUnhandledEvent( 'MatchAssistedAccept', function()
 	{
-		$.DispatchEvent( 'CsgoGcFakeMMAccepted' );
+		$.Schedule( 2.5, Launch );
 	} );
 } )();
 )js";
