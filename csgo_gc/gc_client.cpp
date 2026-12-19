@@ -2178,9 +2178,7 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     // and show "Game update required" when the advertised version is newer than their own.
     message.mutable_global_stats()->set_pricesheet_version(PriceSheetVersion);
     message.mutable_global_stats()->set_twitch_streams_version(2);
-    // active tournament event (config: current_major, default 21) drives the
-    // in-game Major store tab and its event pages (20 was the old RMR 2020 event)
-    message.mutable_global_stats()->set_active_tournament_eventid(static_cast<uint32_t>(GetConfig().CurrentMajor()));
+    message.mutable_global_stats()->set_active_tournament_eventid(20);
     message.mutable_global_stats()->set_active_survey_id(0);
 
     message.set_vac_banned(GetConfig().AccountStatus());
@@ -2190,15 +2188,10 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     message.set_player_level(m_inventory.PlayerLevel());
     message.set_player_cur_xp(NativeXp());
 
-    // config: ban_seconds / ban_minutes / ban_hours / ban_reason. with no active
-    // cooldown the fields stay unset so the client never announces an expiry
-    // (a zero here would read as "your cooldown was lifted")
+    // config: ban_seconds / ban_minutes / ban_reason
     const uint32_t banRemaining = BanSecondsRemaining();
-    if (banRemaining)
-    {
-        message.set_penalty_seconds(banRemaining);
-        message.set_penalty_reason(GetConfig().BanReason());
-    }
+    message.set_penalty_seconds(banRemaining);
+    message.set_penalty_reason(banRemaining ? GetConfig().BanReason() : 0);
 
     // config: game_update. a required version above the client's own is what makes it show "update the game"
     if (GetConfig().GameUpdate())
@@ -2211,9 +2204,7 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
 uint32_t ClientGC::BanSecondsRemaining()
 {
     const GCConfig &config = GetConfig();
-    const uint64_t total = static_cast<uint64_t>(config.BanSeconds())
-        + static_cast<uint64_t>(config.BanMinutes()) * 60
-        + static_cast<uint64_t>(config.BanHours()) * 3600;
+    const uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60;
 
     // new values start the cooldown over
     if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen)
@@ -2254,10 +2245,6 @@ void ClientGC::SendMatchmakingHello()
 void ClientGC::ApplyOperationConfig(bool send)
 {
     const OperationConfig &operation = GetConfig().Operation();
-    if (!operation.enabled)
-    {
-        return;
-    }
     if (operation.tierUnlocked < 0 && operation.premiumTiers < 0 && operation.missionsCompleted < 0
         && operation.stars < 0 && operation.activeMission < 0)
     {
@@ -2485,14 +2472,6 @@ void ClientGC::OnClientHello(GCMessageRead &messageRead)
         return;
     }
 
-    // config: have_connection. 0 means the client never gets a welcome, so it stays
-    // on "connecting to the CS:GO network" instead of finishing the GC handshake
-    if (!GetConfig().HaveConnection())
-    {
-        Platform::Print("have_connection is 0, not answering CMsgClientHello\n");
-        return;
-    }
-
     // The client reports any SOCache versions it already has so the welcome can
     // avoid retransmitting a full inventory snapshot when it is still current.
     CMsgCStrike15Welcome csWelcome;
@@ -2647,12 +2626,6 @@ void ClientGC::ClientRequestNewMission(GCMessageRead &messageRead)
     if (!messageRead.ReadProtobuf(request))
     {
         Platform::Print("Parsing CMsgGCCstrike15_v2_ClientRequestNewMission failed, ignoring\n");
-        return;
-    }
-
-    if (!GetConfig().Operation().missions)
-    {
-        Platform::Print("Mission request ignored: the operation missions are turned off in the config\n");
         return;
     }
 
@@ -2860,8 +2833,7 @@ void ClientGC::LocalPlayerMatchEnd(const LocalMatchResult &result)
         const RankSystemConfig &ranks = GetConfig().RankSystem();
         const char *pointsStat = !strcmp(stat, "wins_competitive") ? "points_competitive"
             : !strcmp(stat, "wins_wingman") ? "points_wingman" : !strcmp(stat, "wins_dangerzone") ? "points_dangerzone" : nullptr;
-        // non-prime accounts cannot progress through the ranks
-        if (ranks.enabled && pointsStat && GetConfig().PrimeStatus())
+        if (ranks.enabled && pointsStat)
         {
             const uint32_t maxRank = !strcmp(pointsStat, "points_dangerzone") ? 15 : 18;
             const uint32_t before = RankFor(pointsStat, maxRank);
@@ -3217,12 +3189,6 @@ void ClientGC::ClientRedeemMissionReward(GCMessageRead &messageRead)
     if (!messageRead.ReadProtobuf(request))
     {
         Platform::Print("Parsing CMsgGCCstrike15_v2_ClientRedeemMissionReward failed, ignoring\n");
-        return;
-    }
-
-    if (!GetConfig().Operation().store)
-    {
-        Platform::Print("Redeem ignored: the operation store is turned off in the config\n");
         return;
     }
 

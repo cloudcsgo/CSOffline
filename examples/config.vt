@@ -11,6 +11,33 @@
 }
 
 "vac_banned"	"0"
+
+// shows the game's own "update the game" banner in the main menu (1 = on)
+"game_update"	"0"
+
+// a matchmaking cooldown, shown with the game's own message and timer: ban_seconds + ban_minutes
+// (0 and 0 = no ban). ban_reason picks the game's text, 1-14. the timer starts when the game starts or
+// when you change these values, and pressing OK on the message ends it
+"ban_seconds"	"0"
+"ban_minutes"	"0"
+"ban_reason"	"1"
+
+// 1 = edits of this file and of csgo/inventory.vt are applied while the game runs, no restart. cases,
+// prices and everything else that edits items_game.txt (custom_cases.vt, price_sheet.vt, ...) still need
+// a restart. an unfinished edit that doesn't parse is ignored until it does
+"live_reload"	"1"
+
+// the operation of the star shop (needs "star_shop" on). a number is written into the account's
+// operation each time this file is applied, -1 or leaving the line out keeps what the account has
+"operation"
+{
+	"tier_unlocked"		"-1"	// operation level (the coin's tiers)
+	"premium_tiers"		"-1"
+	"missions_completed"	"-1"
+	"active_mission"		"-1"	// the selected mission card
+	"stars"				"-1"	// star balance, what the operation store spends
+	"free_purchases"		"0"	// 1 = the operation store takes everything without charging stars
+}
 "cmd_friendly"	"14"
 "cmd_teaching"	"23"
 "cmd_leader"	"12"
@@ -19,11 +46,6 @@
 
 // 1 reports the account as prime (unchanged behavior), 0 reports it as non-prime
 "prime_status"	"1"
-
-// has_prime: 1 gives prime, 0 takes it away and stops the account from gaining
-// or losing competitive/wingman/danger zone rank points. when set it overrides
-// prime_status above.
-"has_prime"	"1"
 
 // these are the same weights valve uses
 "rarity_weights"
@@ -116,13 +138,13 @@
 	"collection_goal_percent"		"30"	// finding every skin of a case (500 stars at 100%)
 }
 
-// keeps a career log in csgo_gc/career.txt: cases opened, covert and gold pulls, trade-ups,
+// keeps a career log in csgo/gc/career.vt: cases opened, covert and gold pulls, trade-ups,
 // which skins of each case you have found (finding every one pays a collection reward) and
 // achievements that pay stars. RCON: career, goals [all], achievements. needs the star shop.
 "career_tracking"	"1"
 
 // gives every bot a made-up gamer name (shuffled each launch) by editing csgo/botprofile.db; the original is kept as
-// botprofile.db.csgo_gc_backup and put back if this is 0. names listed in csgo_gc/bot_names.txt (one per line, no spaces)
+// botprofile.db.csgo_gc_backup and put back if this is 0. names listed in csgo/gc/bot_names.vt (one per line, no spaces)
 // are used first.
 "bot_names"	"1"
 
@@ -214,32 +236,6 @@
 // this is turned off). restart the game after changing custom_cases.vt.
 "custom_case_previews"	"1"
 
-// operation: the seasonal operation the game shows on its own page (missions, tiers, rewards).
-// the star shop below reuses that page for its goods. these values are reported to the client
-// as the account's progress, so the page, its missions and its store open with data in them
-"operation"
-{
-	// 1 (default) opens the operation page with its missions and store.
-	// "operation_util" is an accepted alias of this key
-	"enabled"			"1"
-
-	// 1 lets the player pick a mission card, 0 refuses the request
-	"missions"			"1"
-
-	// 1 lets the player buy in the operation store, 0 refuses purchases
-	"store"				"1"
-
-	// purchased goods cost no stars
-	"free_purchases"	"0"
-
-	// progress shown on the operation page. -1 keeps whatever the inventory already has
-	"tier_unlocked"		"-1"
-	"premium_tiers"		"-1"
-	"missions_completed"	"-1"
-	"stars"				"-1"	// the star balance the operation store spends
-	"active_mission"	"-1"	// the selected mission card
-}
-
 // star shop. stars are earned by playing and shown on the operation page (the newest
 // operation in items_game.txt, Riptide) as its star balance, which is where they are
 // spent. csgo_gc replaces that page's goods with cases, souvenir packages, capsules and
@@ -322,7 +318,7 @@
 // that doesn't match just stays quiet. if the game crashes in a bot match, set this back to 0
 "bot_chat"	"1"
 
-// for debugging the menus: saves the game's UI scripts to csgo_gc/panorama_dump/ and
+// for debugging the menus: saves the game's UI scripts to csgo/gc/panorama_dump/ and
 // logs what the game thinks about the operation (lines starting with [csgo_gc]).
 // turn it on, start the game, and send the files and log lines
 "panorama_debug"	"1"
@@ -334,27 +330,6 @@
 
 // remove keys, cases, stickers, etc. after they've been used
 "destroy_used_items"	"1"
-
-// connection/update banners shown to the game client
-// have_connection: 1 (default) connects normally, 0 leaves the game stuck on
-// "connecting to the CS:GO network" and the GC never answers the client hello
-"have_connection"	"1"
-// fake_mm: pressing Start Match in the Play menu waits 20 seconds, then shows the
-// match-found plate for the map selected in the menu and starts that map locally with bots
-"fake_mm"	"1"
-// current_major: tournament event id the client shows in the Major store tab
-// (21 = current major). 0 hides the tab, 20 was the old RMR 2020 event
-"current_major"	"21"
-// game_update: 1 makes the client show its built-in "update the game" banner
-"game_update"	"0"
-
-// matchmaking cooldown shown to the player. seconds + minutes + hours add up;
-// all zero (or the keys missing) means no cooldown and no "cooldown lifted" popup.
-// ban_reason 1-14 selects the game's own cooldown text (1 = generic).
-"ban_seconds"	"0"
-"ban_minutes"	"0"
-"ban_hours"	"0"
-"ban_reason"	"1"
 
 // steam related options
 

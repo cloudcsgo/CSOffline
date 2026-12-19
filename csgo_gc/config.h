@@ -144,13 +144,6 @@ struct BotChatConfig
 // the star shop's operation (Riptide): values written into the operation on the account. -1 = leave it as it is
 struct OperationConfig
 {
-    // master switch: 0 hides the operation page, its missions and its store from the player
-    // (the "operation_util" key in config.vt is an alias of this one)
-    bool enabled{ true };
-    // 0 stops the client from picking a mission card
-    bool missions{ true };
-    // 0 stops purchases in the operation store
-    bool store{ true };
     int tierUnlocked{ -1 };
     int premiumTiers{ -1 };
     int missionsCompleted{ -1 };
@@ -228,22 +221,9 @@ public:
     // shows the game's own "update the game" banner
     bool GameUpdate() const { return m_gameUpdate; }
 
-    // 1 (default) lets the client finish connecting to the GC; 0 keeps it stuck on
-    // "connecting to the CS:GO network" by never answering its hello
-    bool HaveConnection() const { return m_haveConnection; }
-
-    // fake matchmaking in the Play menu: search, wait 20 seconds, then show the match-found
-    // plate for the selected map and start that map locally with bots
-    bool FakeMM() const { return m_fakeMM; }
-
-    // tournament event id advertised to the client; drives the in-game Major
-    // store tab and its event pages (21 = current major by default)
-    int CurrentMajor() const { return m_currentMajor; }
-
-    // a matchmaking cooldown shown to the player: seconds + minutes + hours, reason 1-14 picks the game's own text
+    // a matchmaking cooldown shown to the player: seconds + minutes, reason 1-14 picks the game's own text
     uint32_t BanSeconds() const { return m_banSeconds; }
     uint32_t BanMinutes() const { return m_banMinutes; }
-    uint32_t BanHours() const { return m_banHours; }
     uint32_t BanReason() const { return m_banReason; }
 
     // csgo/gc/config.vt and csgo/inventory.vt are applied while the game runs
@@ -325,12 +305,8 @@ private:
 
     bool m_vacBanned{ false };
     bool m_gameUpdate{ false };
-    bool m_haveConnection{ true };
-    bool m_fakeMM{ true };
-    int m_currentMajor{ 21 };
     uint32_t m_banSeconds{ 0 };
     uint32_t m_banMinutes{ 0 };
-    uint32_t m_banHours{ 0 };
     uint32_t m_banReason{ 1 };
     bool m_liveReload{ true };
     OperationConfig m_operation;

@@ -124,13 +124,6 @@ GCConfig::GCConfig()
     m_viewmodelRange = std::clamp(config.GetNumber("viewmodel_range", m_viewmodelRange), 1.0f, 100.0f);
     m_tradeUpMixStatTrak = config.GetNumber("tradeup_mix_stattrak", m_tradeUpMixStatTrak);
     m_primeStatus = config.GetNumber("prime_status", m_primeStatus);
-    // has_prime: 0 removes prime (and blocks rank progress), 1 grants it. when it
-    // is not present the older prime_status key keeps deciding.
-    const int hasPrime = config.GetNumber<int>("has_prime", -1);
-    if (hasPrime >= 0)
-    {
-        m_primeStatus = hasPrime != 0;
-    }
 
     std::string_view musicKitStatTrak =
         config.GetString("music_kit_stattrak", std::string_view{});
@@ -296,12 +289,8 @@ GCConfig::GCConfig()
     m_vacBanned = config.GetNumber("vac_banned", m_vacBanned);
 
     m_gameUpdate = config.GetNumber("game_update", m_gameUpdate);
-    m_haveConnection = config.GetNumber("have_connection", m_haveConnection);
-    m_fakeMM = config.GetNumber("fake_mm", m_fakeMM);
-    m_currentMajor = std::clamp<int>(config.GetNumber("current_major", m_currentMajor), 0, 64);
     m_banSeconds = config.GetNumber("ban_seconds", m_banSeconds);
     m_banMinutes = config.GetNumber("ban_minutes", m_banMinutes);
-    m_banHours = config.GetNumber("ban_hours", m_banHours);
     m_banReason = config.GetNumber("ban_reason", m_banReason);
     if (m_banReason < 1)
     {
@@ -315,11 +304,6 @@ GCConfig::GCConfig()
 
     if (const KeyValue *operation = config.GetSubkey("operation"))
     {
-        // operation_util is the older name of the master switch, keep both working
-        m_operation.enabled = operation->GetNumber("enabled",
-            operation->GetNumber("operation_util", m_operation.enabled));
-        m_operation.missions = operation->GetNumber("missions", m_operation.missions);
-        m_operation.store = operation->GetNumber("store", m_operation.store);
         m_operation.tierUnlocked = operation->GetNumber("tier_unlocked", m_operation.tierUnlocked);
         m_operation.premiumTiers = operation->GetNumber("premium_tiers", m_operation.premiumTiers);
         m_operation.missionsCompleted = operation->GetNumber("missions_completed", m_operation.missionsCompleted);
