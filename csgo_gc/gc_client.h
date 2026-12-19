@@ -234,6 +234,8 @@ private:
         int32_t kills{};
         int32_t deaths{};
         int32_t assists{};
+        int32_t roundCount{};
+        uint64_t roundMask{};
     };
     std::vector<MatchHistoryEntry> m_matchHistory;
     bool m_matchHistoryLoaded{};

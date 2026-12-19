@@ -297,6 +297,8 @@ static char s_mapName[64];
 static int s_localKills;
 static int s_localDeaths;
 static int s_localAssists;
+static int s_roundCount;
+static uint64_t s_roundMask; // bit n: the local team won round n
 static int s_roundsWon;
 static int s_roundsLost;
 
@@ -417,6 +419,8 @@ public:
         {
             s_roundsWon = 0;
             s_roundsLost = 0;
+            s_roundCount = 0;
+            s_roundMask = 0;
             return;
         }
 
@@ -437,6 +441,14 @@ public:
             if ((s_localTeam == 2 || s_localTeam == 3) && (winner == 2 || winner == 3))
             {
                 (winner == s_localTeam ? s_roundsWon : s_roundsLost)++;
+                if (s_roundCount < 64)
+                {
+                    if (winner == s_localTeam)
+                    {
+                        s_roundMask |= uint64_t{ 1 } << s_roundCount;
+                    }
+                    s_roundCount++;
+                }
             }
             return;
         }
@@ -445,7 +457,8 @@ public:
         {
             // end-of-match scoreboard: roll a match drop and count the win
             LocalMatchResult result{ s_roundsWon > s_roundsLost ? 1 : (s_roundsWon < s_roundsLost ? -1 : 0), GameTypes::CurrentGameType(),
-                GameTypes::CurrentGameMode(), s_roundsWon, s_roundsLost, s_localKills, s_localDeaths, s_localAssists, {} };
+                GameTypes::CurrentGameMode(), s_roundsWon, s_roundsLost, s_localKills, s_localDeaths, s_localAssists,
+                s_roundCount, s_roundMask, {} };
             snprintf(result.map, sizeof(result.map), "%s", s_mapName);
             Platform::Print("Listener saw cs_win_panel_match (rounds %d-%d, type %d mode %d), requesting match drop\n",
                 s_roundsWon, s_roundsLost, result.gameType, result.gameMode);

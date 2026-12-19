@@ -1696,6 +1696,8 @@ void ClientGC::LoadMatchHistory()
         entry.kills = match.GetNumber<int32_t>("kills", 0);
         entry.deaths = match.GetNumber<int32_t>("deaths", 0);
         entry.assists = match.GetNumber<int32_t>("assists", 0);
+        entry.roundCount = match.GetNumber<int32_t>("rounds", 0);
+        entry.roundMask = match.GetNumber<uint64_t>("round_mask", 0);
         if (entry.time)
         {
             m_matchHistory.push_back(std::move(entry));
@@ -1722,6 +1724,8 @@ void ClientGC::RecordMatchHistory(const LocalMatchResult &result)
     entry.kills = result.kills;
     entry.deaths = result.deaths;
     entry.assists = result.assists;
+    entry.roundCount = std::clamp(result.roundCount, 0, 64);
+    entry.roundMask = result.roundMask;
     m_matchHistory.insert(m_matchHistory.begin(), std::move(entry));
     if (m_matchHistory.size() > MatchHistoryMax)
     {
@@ -1743,6 +1747,8 @@ void ClientGC::RecordMatchHistory(const LocalMatchResult &result)
         match.AddNumber("kills", e.kills);
         match.AddNumber("deaths", e.deaths);
         match.AddNumber("assists", e.assists);
+        match.AddNumber("rounds", e.roundCount);
+        match.AddNumber("round_mask", e.roundMask);
     }
     history.WriteToFile(MatchHistoryFilePath);
 }
@@ -1795,35 +1801,73 @@ void ClientGC::HandleMatchListRequest(GCMessageRead &messageRead)
         LoadMatchHistory();
         for (const MatchHistoryEntry &entry : m_matchHistory)
         {
+            // one match, the way the real GC lists it: the match itself, and one round stats entry per round with the
+            // running score; the last one is the final scoreboard (its kills/deaths/scores are what the list shows)
+            const std::string mapGroup = "mg_" + entry.map;
+            const int32_t totalRounds = std::max(entry.roundsWon + entry.roundsLost, entry.roundCount);
+            const uint64_t matchId = static_cast<uint64_t>(entry.time);
+
             CDataGCCStrike15_v2_MatchInfo *info = response.add_matches();
-            info->set_matchid(static_cast<uint64_t>(entry.time));
+            info->set_matchid(matchId);
             info->set_matchtime(static_cast<uint32_t>(entry.time));
 
             WatchableMatchInfo *watch = info->mutable_watchablematchinfo();
             watch->set_game_type(static_cast<uint32_t>(entry.gameType));
+            watch->set_game_mapgroup(mapGroup);
             watch->set_game_map(entry.map);
-            watch->set_match_id(static_cast<uint64_t>(entry.time));
+            watch->set_match_id(matchId);
+            watch->set_reservation_id(matchId);
 
-            CMsgGCCStrike15_v2_MatchmakingServerRoundStats *stats = info->add_roundstatsall();
-            stats->set_reservationid(static_cast<uint64_t>(entry.time));
-            CMsgGCCStrike15_v2_MatchmakingGC2ServerReserve *reservation = stats->mutable_reservation();
-            reservation->add_account_ids(AccountId());
-            reservation->set_game_type(static_cast<uint32_t>(entry.gameType));
-            reservation->set_match_id(static_cast<uint64_t>(entry.time));
-            stats->set_map(entry.map);
-            stats->set_round(entry.roundsWon + entry.roundsLost);
-            stats->add_kills(entry.kills);
-            stats->add_assists(entry.assists);
-            stats->add_deaths(entry.deaths);
-            stats->add_scores(entry.kills * 2 + entry.assists);
-            stats->add_pings(0);
-            stats->add_mvps(0);
-            stats->add_team_scores(entry.roundsWon);
-            stats->add_team_scores(entry.roundsLost);
-            stats->set_match_result(entry.outcome > 0 ? 1 : (entry.outcome < 0 ? 2 : 0));
-            stats->set_max_rounds(static_cast<uint32_t>(std::max(entry.roundsWon, entry.roundsLost) * 2));
+            CMsgGCCStrike15_v2_MatchmakingServerRoundStats lastStats;
+            for (int32_t round = 1; round <= std::max(totalRounds, 1); round++)
+            {
+                const bool last = round == std::max(totalRounds, 1);
 
-            *info->mutable_roundstats_legacy() = *stats;
+                int32_t won = 0;
+                int32_t lost = 0;
+                if (entry.roundCount > 0)
+                {
+                    for (int32_t r = 0; r < std::min(round, entry.roundCount); r++)
+                    {
+                        ((entry.roundMask >> r) & 1) ? won++ : lost++;
+                    }
+                }
+                else
+                {
+                    // no per round record (an older entry): the final score on the last round only
+                    won = last ? entry.roundsWon : 0;
+                    lost = last ? entry.roundsLost : 0;
+                }
+                if (last)
+                {
+                    won = entry.roundsWon;
+                    lost = entry.roundsLost;
+                }
+
+                CMsgGCCStrike15_v2_MatchmakingServerRoundStats *stats = info->add_roundstatsall();
+                stats->set_reservationid(matchId);
+                CMsgGCCStrike15_v2_MatchmakingGC2ServerReserve *reservation = stats->mutable_reservation();
+                reservation->add_account_ids(AccountId());
+                reservation->set_game_type(static_cast<uint32_t>(entry.gameType));
+                reservation->set_match_id(matchId);
+                stats->set_round(round);
+                stats->add_kills(last ? entry.kills : 0);
+                stats->add_assists(last ? entry.assists : 0);
+                stats->add_deaths(last ? entry.deaths : 0);
+                stats->add_scores(last ? entry.kills * 2 + entry.assists : 0);
+                stats->add_pings(0);
+                stats->add_mvps(0);
+                stats->add_team_scores(won);
+                stats->add_team_scores(lost);
+                stats->set_max_rounds(static_cast<uint32_t>(std::max(totalRounds, std::max(won, lost) * 2)));
+                if (last)
+                {
+                    stats->set_match_result(entry.outcome > 0 ? 1 : (entry.outcome < 0 ? 2 : 0));
+                    lastStats = *stats;
+                }
+            }
+
+            *info->mutable_roundstats_legacy() = lastStats;
         }
     }
 

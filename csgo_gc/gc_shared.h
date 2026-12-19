@@ -20,6 +20,8 @@ struct LocalMatchResult
     int32_t kills;
     int32_t deaths;
     int32_t assists;
+    int32_t roundCount; // rounds played (at most 64)
+    uint64_t roundMask; // bit n set: the local player's team won round n
     char map[64];
 };
 
