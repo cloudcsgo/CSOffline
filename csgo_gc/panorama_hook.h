@@ -147,6 +147,10 @@ namespace PanoramaHook
     // match-found plate for the map that was selected and starts a local match with bots.
     // PatchFakeMM makes that change to mainmenu_play.js and returns 1 when changed
     int PatchFakeMM(std::string &source);
+
+    // the match-found plate is the game's own popup_accept_match.js: keeps its accept button visible
+    // in every mode and starts the local match once the player accepts
+    int PatchFakeMMPopup(std::string &source);
     int PatchMatchEndGate(std::string &source, const char *readyFlag, const char *kind);
 
     // {"drops": {...}, "xp": {...}, "skill": {...}} as the screens expect; "{}" for nothing

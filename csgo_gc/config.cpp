@@ -315,6 +315,11 @@ GCConfig::GCConfig()
 
     if (const KeyValue *operation = config.GetSubkey("operation"))
     {
+        // operation_util is the older name of the master switch, keep both working
+        m_operation.enabled = operation->GetNumber("enabled",
+            operation->GetNumber("operation_util", m_operation.enabled));
+        m_operation.missions = operation->GetNumber("missions", m_operation.missions);
+        m_operation.store = operation->GetNumber("store", m_operation.store);
         m_operation.tierUnlocked = operation->GetNumber("tier_unlocked", m_operation.tierUnlocked);
         m_operation.premiumTiers = operation->GetNumber("premium_tiers", m_operation.premiumTiers);
         m_operation.missionsCompleted = operation->GetNumber("missions_completed", m_operation.missionsCompleted);

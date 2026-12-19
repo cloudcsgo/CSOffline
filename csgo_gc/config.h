@@ -144,6 +144,13 @@ struct BotChatConfig
 // the star shop's operation (Riptide): values written into the operation on the account. -1 = leave it as it is
 struct OperationConfig
 {
+    // master switch: 0 hides the operation page, its missions and its store from the player
+    // (the "operation_util" key in config.vt is an alias of this one)
+    bool enabled{ true };
+    // 0 stops the client from picking a mission card
+    bool missions{ true };
+    // 0 stops purchases in the operation store
+    bool store{ true };
     int tierUnlocked{ -1 };
     int premiumTiers{ -1 };
     int missionsCompleted{ -1 };

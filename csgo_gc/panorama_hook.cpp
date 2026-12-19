@@ -624,16 +624,63 @@ function CsgoGcDifficulty( chosen )
 }
 
 
+namespace
+{
+// replaces every occurrence of from with to, returns how many were replaced
+int ReplaceAll(std::string &source, const std::string &from, const std::string &to)
+{
+    if (from.empty())
+    {
+        return 0;
+    }
+    int count = 0;
+    size_t pos = 0;
+    while ((pos = source.find(from, pos)) != std::string::npos)
+    {
+        source.replace(pos, from.size(), to);
+        pos += to.size();
+        ++count;
+    }
+    return count;
+}
+}
+
 int PanoramaHook::PatchFakeMM(std::string &source)
 {
-    // add the fake matchmaking helpers next to StartSearch, then make StartSearch arm the
-    // 20 second timer. the helpers use the Play menu's own map list so the map that is
-    // selected in the menu is the one that gets played
+    // pressing Start Match waits 20 seconds and then shows the match-found plate. two Play menus are
+    // supported: the stock one (the helpers below are injected next to StartSearch) and one that
+    // already carries its own fake search (its popup call and delay are fixed instead)
+    int changes = 0;
+
+    // the second field is "is reconnect": a reconnect hides the accept button and shows the player
+    // slots at once, so the plate has to be opened as a fresh match
+    changes += ReplaceAll(source, "'map_and_isreconnect=' + map + ',true'", "'map_and_isreconnect=' + map + ',false'");
+
+    const std::string existingDelay = "function _GetFakeMatchmakingDelay()";
+    const size_t delayPos = source.find(existingDelay);
+    if (delayPos != std::string::npos)
+    {
+        // always 20 seconds like the config comment promises
+        const size_t brace = source.find('{', delayPos + existingDelay.size());
+        if (brace != std::string::npos)
+        {
+            source.insert(brace + 1, "\n\t\treturn 20.0;");
+            changes++;
+        }
+    }
+
+    if (source.find("_ShowFakeMatchAcceptPopup") != std::string::npos)
+    {
+        // that Play menu already runs its own fake search, injecting a second timer would show the
+        // plate twice
+        return changes;
+    }
+
     const std::string marker = "function StartSearch";
     const size_t pos = source.find(marker);
     if (pos == std::string::npos)
     {
-        return 0;
+        return changes;
     }
 
     const std::string helpers = R"js(
@@ -776,27 +823,27 @@ int PanoramaHook::PatchFakeMM(std::string &source)
 		CsgoGcFakeMMBots( mode.players, 0 );
 	}
 
+	function CsgoGcFakeMMAccepted()
+	{
+		// the plate already shows the accepted players for a moment, then the match starts
+		$.Schedule( 2.5, CsgoGcFakeMMLaunch );
+	}
+	$.RegisterForUnhandledEvent( 'CsgoGcFakeMMAccepted', CsgoGcFakeMMAccepted );
+
 	function CsgoGcFakeMMStart()
 	{
 		try { if ( m_serverSetting !== 'official' ) { return; } } catch ( e ) {}
 		var map = CsgoGcFakeMMSelectedMap();
 		try
 		{
-			if ( typeof PartyMenu !== 'undefined' && PartyMenu.ShowMatchAcceptPopUp )
-			{
-				PartyMenu.ShowMatchAcceptPopUp( map );
-			}
-			else
-			{
-				UiToolkitAPI.ShowGlobalCustomLayoutPopupParameters(
-					'',
-					'file://{resources}/layout/popups/popup_accept_match.xml',
-					'map_and_isreconnect=' + map + ',true'
-				);
-			}
+			// never a reconnect: a reconnect hides the accept button on the plate
+			UiToolkitAPI.ShowGlobalCustomLayoutPopupParameters(
+				'',
+				'file://{resources}/layout/popups/popup_accept_match.xml',
+				'map_and_isreconnect=' + map + ',false'
+			);
 		}
 		catch ( e ) {}
-		$.Schedule( 3.0, CsgoGcFakeMMLaunch );
 	}
 	// ===== /csgo_gc fake matchmaking =====
 
@@ -806,10 +853,53 @@ int PanoramaHook::PatchFakeMM(std::string &source)
     const size_t brace = source.find('{', pos + helpers.size());
     if (brace == std::string::npos)
     {
-        return 0;
+        return changes;
     }
     source.insert(brace + 1, "\n\t$.Schedule( 20.0, CsgoGcFakeMMStart );");
-    return 1;
+    return changes + 1;
+}
+
+int PanoramaHook::PatchFakeMMPopup(std::string &source)
+{
+    // the match-found plate is the game's own popup, so it has to keep its accept button in every
+    // mode: plate-only modes used to hide it and a reconnect flag hid it too
+    int changes = 0;
+    changes += ReplaceAll(source, "_IsPlateOnlyMode( _GetLobbyMode() )", "false");
+    changes += ReplaceAll(source, "'hidden', m_hasPressedAccept || m_isReconnect", "'hidden', m_hasPressedAccept");
+
+    // the popup must behave like an official server plate even when the lobby is local, otherwise it
+    // closes itself before the plate is shown
+    const std::string listenFn = "var _IsListenServer = function()";
+    const size_t listenPos = source.find(listenFn);
+    if (listenPos != std::string::npos)
+    {
+        const size_t brace = source.find('{', listenPos + listenFn.size());
+        if (brace != std::string::npos)
+        {
+            source.insert(brace + 1, "\n\t\treturn false;");
+            changes++;
+        }
+    }
+
+    // a stock popup only reports the accept to the GC and waits for it. tell the Play menu instead so
+    // the local match is started
+    if (source.find("simulateOtherPlayers") == std::string::npos)
+    {
+        source += R"js(
+
+// ===== csgo_gc fake matchmaking: accept starts the local match =====
+( function()
+{
+	$.RegisterForUnhandledEvent( 'MatchAssistedAccept', function()
+	{
+		$.DispatchEvent( 'CsgoGcFakeMMAccepted' );
+	} );
+} )();
+)js";
+        changes++;
+    }
+
+    return changes;
 }
 
 int PanoramaHook::PatchBotPingAdapter(std::string &source)
@@ -2469,6 +2559,18 @@ void __fastcall Hk_RunScript(void *engine, void *edx, void *panel, const char *s
         std::string patched = source;
         const bool changed = PanoramaHook::PatchInventoryRefresh(patched) != 0;
         Platform::Print("Panorama: inventory refresh %s\n", changed ? "no longer skipped while a popup is counted as open" : "not changed, mainmenu_inventory.js didn't match");
+        if (changed)
+        {
+            s_originalRunScript(engine, edx, panel, patched.c_str(), path, line, column, arg6, arg7);
+            return;
+        }
+    }
+
+    if (GetConfig().FakeMM() && PathIsFile(path, "popup_accept_match.js"))
+    {
+        std::string patched = source;
+        const bool changed = PanoramaHook::PatchFakeMMPopup(patched) != 0;
+        Platform::Print("Panorama: fake matchmaking accept plate %s\n", changed ? "patched" : "not changed, popup_accept_match.js didn't match");
         if (changed)
         {
             s_originalRunScript(engine, edx, panel, patched.c_str(), path, line, column, arg6, arg7);

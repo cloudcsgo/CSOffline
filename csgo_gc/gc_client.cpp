@@ -2254,6 +2254,10 @@ void ClientGC::SendMatchmakingHello()
 void ClientGC::ApplyOperationConfig(bool send)
 {
     const OperationConfig &operation = GetConfig().Operation();
+    if (!operation.enabled)
+    {
+        return;
+    }
     if (operation.tierUnlocked < 0 && operation.premiumTiers < 0 && operation.missionsCompleted < 0
         && operation.stars < 0 && operation.activeMission < 0)
     {
@@ -2643,6 +2647,12 @@ void ClientGC::ClientRequestNewMission(GCMessageRead &messageRead)
     if (!messageRead.ReadProtobuf(request))
     {
         Platform::Print("Parsing CMsgGCCstrike15_v2_ClientRequestNewMission failed, ignoring\n");
+        return;
+    }
+
+    if (!GetConfig().Operation().missions)
+    {
+        Platform::Print("Mission request ignored: the operation missions are turned off in the config\n");
         return;
     }
 
@@ -3207,6 +3217,12 @@ void ClientGC::ClientRedeemMissionReward(GCMessageRead &messageRead)
     if (!messageRead.ReadProtobuf(request))
     {
         Platform::Print("Parsing CMsgGCCstrike15_v2_ClientRedeemMissionReward failed, ignoring\n");
+        return;
+    }
+
+    if (!GetConfig().Operation().store)
+    {
+        Platform::Print("Redeem ignored: the operation store is turned off in the config\n");
         return;
     }
 
