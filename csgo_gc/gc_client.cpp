@@ -2178,7 +2178,7 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     // and show "Game update required" when the advertised version is newer than their own.
     message.mutable_global_stats()->set_pricesheet_version(PriceSheetVersion);
     message.mutable_global_stats()->set_twitch_streams_version(2);
-    message.mutable_global_stats()->set_active_tournament_eventid(20);
+    message.mutable_global_stats()->set_active_tournament_eventid(21);
     message.mutable_global_stats()->set_active_survey_id(0);
 
     message.set_vac_banned(GetConfig().AccountStatus());
