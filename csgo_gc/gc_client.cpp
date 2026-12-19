@@ -519,6 +519,15 @@ void ClientGC::HandleEvent(GCEvent type, uint64_t id, const std::vector<uint8_t>
         m_career.RecordDeath();
         break;
 
+    case GCEvent::MatchRuleBan:
+        if (buffer.size() == sizeof(uint32_t))
+        {
+            uint32_t rule;
+            memcpy(&rule, buffer.data(), sizeof(rule));
+            ApplyRuleBan(rule);
+        }
+        break;
+
     case GCEvent::LiveReloadTick:
         LiveReloadTick();
         break;
@@ -1374,6 +1383,11 @@ void ClientGC::HandleMessage(uint32_t type, const void *data, uint32_t size)
         case k_EMsgGCCStrike15_v2_AcknowledgePenalty:
             // the player pressed OK on the cooldown message, it is over
             m_banDone = true;
+            if (m_ruleBanUntil && m_ruleBanUntil <= time(nullptr) + 1)
+            {
+                m_ruleBanUntil = 0;
+                SaveRuleBan();
+            }
             break;
 
         case k_EMsgGCClientHello:
@@ -1634,6 +1648,87 @@ void ClientGC::HandleAccountPrivacySettings(GCMessageRead &messageRead)
         request, messageRead.JobId());
 }
 
+static constexpr const char *MatchHistoryFilePath = "csgo/gc/match_history.vt";
+static constexpr size_t MatchHistoryMax = 50;
+
+void ClientGC::LoadMatchHistory()
+{
+    if (m_matchHistoryLoaded)
+    {
+        return;
+    }
+    m_matchHistoryLoaded = true;
+
+    KeyValue history{ "history" };
+    if (!history.ParseFromFile(MatchHistoryFilePath))
+    {
+        return;
+    }
+
+    for (const KeyValue &match : history)
+    {
+        MatchHistoryEntry entry;
+        entry.time = match.GetNumber<int64_t>("time", 0);
+        entry.map = std::string{ match.GetString("map", std::string_view{}) };
+        entry.gameType = match.GetNumber<int32_t>("type", 0);
+        entry.gameMode = match.GetNumber<int32_t>("mode", 0);
+        entry.outcome = match.GetNumber<int32_t>("outcome", 0);
+        entry.roundsWon = match.GetNumber<int32_t>("won", 0);
+        entry.roundsLost = match.GetNumber<int32_t>("lost", 0);
+        entry.kills = match.GetNumber<int32_t>("kills", 0);
+        entry.deaths = match.GetNumber<int32_t>("deaths", 0);
+        entry.assists = match.GetNumber<int32_t>("assists", 0);
+        if (entry.time)
+        {
+            m_matchHistory.push_back(std::move(entry));
+        }
+    }
+
+    // oldest first in the file, newest first in memory
+    std::sort(m_matchHistory.begin(), m_matchHistory.end(),
+        [](const MatchHistoryEntry &a, const MatchHistoryEntry &b) { return a.time > b.time; });
+}
+
+void ClientGC::RecordMatchHistory(const LocalMatchResult &result)
+{
+    LoadMatchHistory();
+
+    MatchHistoryEntry entry;
+    entry.time = static_cast<int64_t>(std::time(nullptr));
+    entry.map = std::string{ result.map, strnlen(result.map, sizeof(result.map)) };
+    entry.gameType = result.gameType;
+    entry.gameMode = result.gameMode;
+    entry.outcome = result.outcome;
+    entry.roundsWon = result.roundsWon;
+    entry.roundsLost = result.roundsLost;
+    entry.kills = result.kills;
+    entry.deaths = result.deaths;
+    entry.assists = result.assists;
+    m_matchHistory.insert(m_matchHistory.begin(), std::move(entry));
+    if (m_matchHistory.size() > MatchHistoryMax)
+    {
+        m_matchHistory.resize(MatchHistoryMax);
+    }
+
+    KeyValue history{ "history" };
+    for (size_t i = m_matchHistory.size(); i-- > 0;)
+    {
+        const MatchHistoryEntry &e = m_matchHistory[i];
+        KeyValue &match = history.AddSubkey("match");
+        match.AddNumber("time", e.time);
+        match.AddString("map", e.map);
+        match.AddNumber("type", e.gameType);
+        match.AddNumber("mode", e.gameMode);
+        match.AddNumber("outcome", e.outcome);
+        match.AddNumber("won", e.roundsWon);
+        match.AddNumber("lost", e.roundsLost);
+        match.AddNumber("kills", e.kills);
+        match.AddNumber("deaths", e.deaths);
+        match.AddNumber("assists", e.assists);
+    }
+    history.WriteToFile(MatchHistoryFilePath);
+}
+
 void ClientGC::HandleMatchListRequest(GCMessageRead &messageRead)
 {
     if (messageRead.JobId() == JobIdInvalid)
@@ -1675,6 +1770,45 @@ void ClientGC::HandleMatchListRequest(GCMessageRead &messageRead)
     response.set_msgrequestid(requestType);
     response.set_accountid(responseAccountId);
     response.set_servertime(static_cast<uint32_t>(std::time(nullptr)));
+
+    // your own matches, as the game would get them from the real GC
+    if (requestType == k_EMsgGCCStrike15_v2_MatchListRequestRecentUserGames && responseAccountId == AccountId())
+    {
+        LoadMatchHistory();
+        for (const MatchHistoryEntry &entry : m_matchHistory)
+        {
+            CDataGCCStrike15_v2_MatchInfo *info = response.add_matches();
+            info->set_matchid(static_cast<uint64_t>(entry.time));
+            info->set_matchtime(static_cast<uint32_t>(entry.time));
+
+            WatchableMatchInfo *watch = info->mutable_watchablematchinfo();
+            watch->set_game_type(static_cast<uint32_t>(entry.gameType));
+            watch->set_game_map(entry.map);
+            watch->set_match_id(static_cast<uint64_t>(entry.time));
+
+            CMsgGCCStrike15_v2_MatchmakingServerRoundStats *stats = info->add_roundstatsall();
+            stats->set_reservationid(static_cast<uint64_t>(entry.time));
+            CMsgGCCStrike15_v2_MatchmakingGC2ServerReserve *reservation = stats->mutable_reservation();
+            reservation->add_account_ids(AccountId());
+            reservation->set_game_type(static_cast<uint32_t>(entry.gameType));
+            reservation->set_match_id(static_cast<uint64_t>(entry.time));
+            stats->set_map(entry.map);
+            stats->set_round(entry.roundsWon + entry.roundsLost);
+            stats->add_kills(entry.kills);
+            stats->add_assists(entry.assists);
+            stats->add_deaths(entry.deaths);
+            stats->add_scores(entry.kills * 2 + entry.assists);
+            stats->add_pings(0);
+            stats->add_mvps(0);
+            stats->add_team_scores(entry.roundsWon);
+            stats->add_team_scores(entry.roundsLost);
+            stats->set_match_result(entry.outcome > 0 ? 1 : (entry.outcome < 0 ? 2 : 0));
+            stats->set_max_rounds(static_cast<uint32_t>(std::max(entry.roundsWon, entry.roundsLost) * 2));
+
+            *info->mutable_roundstats_legacy() = *stats;
+        }
+    }
+
     SendMessageToGame(false, k_EMsgGCCStrike15_v2_MatchList, response, messageRead.JobId());
 }
 
@@ -2178,7 +2312,7 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     // and show "Game update required" when the advertised version is newer than their own.
     message.mutable_global_stats()->set_pricesheet_version(PriceSheetVersion);
     message.mutable_global_stats()->set_twitch_streams_version(2);
-    message.mutable_global_stats()->set_active_tournament_eventid(20);
+    message.mutable_global_stats()->set_active_tournament_eventid(GetConfig().StoreMajor());
     message.mutable_global_stats()->set_active_survey_id(0);
 
     message.set_vac_banned(GetConfig().AccountStatus());
@@ -2188,10 +2322,22 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     message.set_player_level(m_inventory.PlayerLevel());
     message.set_player_cur_xp(NativeXp());
 
-    // config: ban_seconds / ban_minutes / ban_reason
-    const uint32_t banRemaining = BanSecondsRemaining();
-    message.set_penalty_seconds(banRemaining);
-    message.set_penalty_reason(banRemaining ? GetConfig().BanReason() : 0);
+    // config: ban_seconds / ban_minutes / ban_hours / ban_reason, and the cooldowns the match rules gave.
+    // nothing is sent when there is no cooldown: a zero would make the game think one just ran out
+    uint32_t banReason = 0;
+    const uint32_t banRemaining = BanSecondsRemaining(banReason);
+    if (banRemaining > 0)
+    {
+        message.set_penalty_seconds(banRemaining);
+        message.set_penalty_reason(banReason);
+    }
+    else if (m_banClearPending)
+    {
+        // a cooldown was taken away while the game runs: let it run out right away
+        m_banClearPending = false;
+        message.set_penalty_seconds(1);
+        message.set_penalty_reason(1);
+    }
 
     // config: game_update. a required version above the client's own is what makes it show "update the game"
     if (GetConfig().GameUpdate())
@@ -2201,38 +2347,125 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     }
 }
 
-uint32_t ClientGC::BanSecondsRemaining()
+static constexpr const char *RuleBanFilePath = "csgo/gc/ban.vt";
+
+void ClientGC::LoadRuleBan()
 {
+    if (m_ruleBanLoaded)
+    {
+        return;
+    }
+    m_ruleBanLoaded = true;
+
+    KeyValue ban{ "ban" };
+    if (ban.ParseFromFile(RuleBanFilePath))
+    {
+        m_ruleBanUntil = static_cast<time_t>(ban.GetNumber<int64_t>("until", 0));
+        m_ruleBanReason = ban.GetNumber<uint32_t>("reason", 1);
+        if (m_ruleBanUntil <= time(nullptr))
+        {
+            m_ruleBanUntil = 0;
+        }
+    }
+}
+
+void ClientGC::SaveRuleBan() const
+{
+    if (!m_ruleBanUntil)
+    {
+        remove(RuleBanFilePath);
+        return;
+    }
+
+    KeyValue ban{ "ban" };
+    ban.AddNumber("until", static_cast<int64_t>(m_ruleBanUntil));
+    ban.AddNumber("reason", m_ruleBanReason);
+    ban.WriteToFile(RuleBanFilePath);
+}
+
+uint32_t ClientGC::BanSecondsRemaining(uint32_t &reason)
+{
+    LoadRuleBan();
+
     const GCConfig &config = GetConfig();
-    const uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60;
+    uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60
+        + static_cast<uint64_t>(config.BanHours()) * 3600;
+    if (config.BanInfinite())
+    {
+        total = InfiniteBanSeconds;
+    }
 
     // new values start the cooldown over
     if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen)
     {
+        if (m_banTotalSeen > 0 && total == 0 && !m_banDone)
+        {
+            m_banClearPending = true; // it was taken away while the game runs
+        }
         m_banTotalSeen = total;
         m_banReasonSeen = config.BanReason();
         m_banStart = 0;
         m_banDone = false;
     }
 
-    if (!total || m_banDone)
-    {
-        return 0;
-    }
-
     const time_t now = time(nullptr);
-    if (!m_banStart)
+
+    uint64_t remaining = 0;
+    reason = config.BanReason();
+    if (total && !m_banDone)
     {
-        m_banStart = now;
+        if (!m_banStart)
+        {
+            m_banStart = now;
+        }
+
+        const uint64_t elapsed = now > m_banStart ? static_cast<uint64_t>(now - m_banStart) : 0;
+        remaining = elapsed >= total ? 0 : total - elapsed;
     }
 
-    const uint64_t elapsed = now > m_banStart ? static_cast<uint64_t>(now - m_banStart) : 0;
-    if (elapsed >= total)
+    // the cooldowns the match rules gave (they survive a restart)
+    if (m_ruleBanUntil > now)
     {
-        return 0;
+        const uint64_t ruleRemaining = static_cast<uint64_t>(m_ruleBanUntil - now);
+        if (ruleRemaining > remaining)
+        {
+            remaining = ruleRemaining;
+            reason = m_ruleBanReason;
+        }
     }
 
-    return static_cast<uint32_t>(std::min<uint64_t>(total - elapsed, 0xffffffffull));
+    const uint32_t result = static_cast<uint32_t>(std::min<uint64_t>(remaining, 0xffffffffull));
+    g_activeBanSeconds = result;
+    return result;
+}
+
+void ClientGC::ApplyRuleBan(uint32_t ruleId)
+{
+    const MatchBansConfig &bans = GetConfig().MatchBans();
+    if (!bans.enabled || ruleId >= static_cast<uint32_t>(MatchBanRuleId::Count))
+    {
+        return;
+    }
+
+    const MatchBanRule &rule = bans.rules[ruleId];
+    const uint64_t seconds = rule.TotalSeconds();
+    if (!rule.enabled || !seconds)
+    {
+        return;
+    }
+
+    LoadRuleBan();
+    const time_t until = time(nullptr) + static_cast<time_t>(seconds);
+    if (until > m_ruleBanUntil)
+    {
+        m_ruleBanUntil = until;
+        m_ruleBanReason = rule.reason;
+    }
+    SaveRuleBan();
+
+    Platform::Print("Match ban: rule %u gave a cooldown of %llu seconds (reason %u)\n", ruleId,
+        static_cast<unsigned long long>(seconds), rule.reason);
+    SendMatchmakingHello();
 }
 
 void ClientGC::SendMatchmakingHello()
@@ -2274,6 +2507,9 @@ void ClientGC::LiveReloadTick()
         return;
     }
     m_lastReloadCheck = now;
+
+    uint32_t banReason = 0;
+    BanSecondsRemaining(banReason); // keeps g_activeBanSeconds current
 
     if (!GetConfig().LiveReload())
     {
@@ -2442,19 +2678,19 @@ void ClientGC::SendRankUpdate()
 
     PlayerRankingInfo *rank = message.add_rankings();
     rank->set_account_id(AccountId());
-    rank->set_rank_id(GetConfig().RankSystem().enabled ? RankFor("points_competitive", 18) : GetConfig().CompetitiveRank());
+    rank->set_rank_id(!GetConfig().PrimeStatus() ? 0 : GetConfig().RankSystem().enabled ? RankFor("points_competitive", 18) : GetConfig().CompetitiveRank());
     rank->set_wins(GetConfig().CompetitiveWins() + WinsFor("wins_competitive"));
     rank->set_rank_type_id(RankTypeCompetitive);
 
     rank = message.add_rankings();
     rank->set_account_id(AccountId());
-    rank->set_rank_id(GetConfig().RankSystem().enabled ? RankFor("points_wingman", 18) : GetConfig().WingmanRank());
+    rank->set_rank_id(!GetConfig().PrimeStatus() ? 0 : GetConfig().RankSystem().enabled ? RankFor("points_wingman", 18) : GetConfig().WingmanRank());
     rank->set_wins(GetConfig().WingmanWins() + WinsFor("wins_wingman"));
     rank->set_rank_type_id(RankTypeWingman);
 
     rank = message.add_rankings();
     rank->set_account_id(AccountId());
-    rank->set_rank_id(GetConfig().RankSystem().enabled ? RankFor("points_dangerzone", 15) : GetConfig().DangerZoneRank());
+    rank->set_rank_id(!GetConfig().PrimeStatus() ? 0 : GetConfig().RankSystem().enabled ? RankFor("points_dangerzone", 15) : GetConfig().DangerZoneRank());
     rank->set_wins(GetConfig().DangerZoneWins() + WinsFor("wins_dangerzone"));
     rank->set_rank_type_id(RankTypeDangerZone);
 
@@ -2636,6 +2872,18 @@ void ClientGC::ClientRequestNewMission(GCMessageRead &messageRead)
     {
         SendMessageToGame(true, k_ESOMsg_Update, update);
     }
+
+    // operation { instant_missions }: choosing a mission completes it, and pays its stars
+    const OperationConfig &operation = GetConfig().Operation();
+    if (operation.active && operation.instantMissions)
+    {
+        Inventory::StarChange change;
+        if (m_inventory.CompleteMission(request.campaign_id(), operation.missionStars, change))
+        {
+            PublishStarChange(change);
+            Platform::Print("Mission completed right away: %u stars\n", operation.missionStars);
+        }
+    }
 }
 
 static void AddressString(uint32_t ip, uint32_t port, char *buffer, size_t bufferSize)
@@ -2789,6 +3037,8 @@ void ClientGC::LocalPlayerMatchEnd(const LocalMatchResult &result)
     }
     m_lastMatchDropTime = now;
 
+    RecordMatchHistory(result);
+
     // the skill group screen: wins and the rank before and after (competitive and wingman only)
     bool showSkill = false;
     int skillWins = 0;
@@ -2833,7 +3083,7 @@ void ClientGC::LocalPlayerMatchEnd(const LocalMatchResult &result)
         const RankSystemConfig &ranks = GetConfig().RankSystem();
         const char *pointsStat = !strcmp(stat, "wins_competitive") ? "points_competitive"
             : !strcmp(stat, "wins_wingman") ? "points_wingman" : !strcmp(stat, "wins_dangerzone") ? "points_dangerzone" : nullptr;
-        if (ranks.enabled && pointsStat)
+        if (ranks.enabled && pointsStat && GetConfig().PrimeStatus()) // no prime, no rank
         {
             const uint32_t maxRank = !strcmp(pointsStat, "points_dangerzone") ? 15 : 18;
             const uint32_t before = RankFor(pointsStat, maxRank);
@@ -3057,7 +3307,7 @@ void ClientGC::ApplyXp(uint32_t amount, bool save)
 void ClientGC::LocalPlayerXp(StarShop::Reason reason)
 {
     const XpConfig &xp = GetConfig().XpRewards();
-    if (!xp.enabled)
+    if (!xp.enabled || !GetConfig().PrimeStatus()) // no prime, no levels
     {
         return;
     }
@@ -3221,7 +3471,8 @@ void ClientGC::ClientRedeemMissionReward(GCMessageRead &messageRead)
     }
 
     CMsgSOSingleObject operationUpdate;
-    if (!m_inventory.SpendStars(*season, good.points, operationUpdate))
+    const bool freeGoods = GetConfig().Operation().freePurchases; // operation { free_purchases }
+    if (!freeGoods && !m_inventory.SpendStars(*season, good.points, operationUpdate))
     {
         Platform::Print("Redeem ignored: %u stars needed, have %u\n", good.points, m_inventory.Stars(*season));
         return;
@@ -3270,14 +3521,20 @@ void ClientGC::ClientRedeemMissionReward(GCMessageRead &messageRead)
     {
         // give the stars back, nothing was created
         Inventory::StarChange refund;
-        m_inventory.AddStars(*season, good.points, refund);
+        if (!freeGoods)
+        {
+            m_inventory.AddStars(*season, good.points, refund);
+        }
         for (uint64_t itemId : itemIds)
         {
             CMsgSOSingleObject discarded;
             m_inventory.RemoveItem(itemId, discarded);
         }
         Platform::Print("Redeem failed: could not create %s, stars refunded\n", good.itemName.c_str());
-        PublishStarChange(refund);
+        if (!freeGoods)
+        {
+            PublishStarChange(refund);
+        }
         return;
     }
 
@@ -3285,7 +3542,10 @@ void ClientGC::ClientRedeemMissionReward(GCMessageRead &messageRead)
     {
         SendMessageToGame(true, k_ESOMsg_Create, item);
     }
-    SendMessageToGame(true, k_ESOMsg_Update, operationUpdate);
+    if (operationUpdate.has_object_data())
+    {
+        SendMessageToGame(true, k_ESOMsg_Update, operationUpdate);
+    }
     PublishStarBalance();
 
     CMsgGCItemCustomizationNotification notification;

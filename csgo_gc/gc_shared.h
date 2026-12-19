@@ -15,6 +15,12 @@ struct LocalMatchResult
     int32_t outcome; // 1 when the local player's team won more rounds than it lost, -1 when it lost more, 0 a draw
     int32_t gameType;
     int32_t gameMode;
+    int32_t roundsWon; // the local player's team
+    int32_t roundsLost;
+    int32_t kills;
+    int32_t deaths;
+    int32_t assists;
+    char map[64];
 };
 
 enum class GCEvent
@@ -31,6 +37,7 @@ enum class GCEvent
     LocalPlayerDeath, // sent to client gc when the local player dies
     LocalNemesisNamed, // sent to client gc, buffer contains the bot name (text)
     LocalNemesisSlain, // sent to client gc, buffer contains the bot name (text)
+    MatchRuleBan, // sent to client gc, buffer holds a MatchBanRuleId (uint32): something got the player a cooldown
     LiveReloadTick, // sent to client gc about once a second from the main thread, applies edited config and inventory files
 };
 

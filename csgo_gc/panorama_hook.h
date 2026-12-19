@@ -141,6 +141,16 @@ namespace PanoramaHook
     // every round (the game's mode settings put the default back when a match starts) and Tick() sends
     // mp_match_restart_delay to the game console
     inline std::atomic<int> g_restartDelayRequest{ 0 };
+
+    // a script for the main menu (a console command, a popup); Tick() runs it. any thread can ask
+    inline std::mutex g_scriptMutex;
+    inline std::string g_scriptRequest;
+    inline void RequestMainMenuScript(const std::string &script)
+    {
+        std::lock_guard lock{ g_scriptMutex };
+        g_scriptRequest += script;
+        g_scriptRequest += '\n';
+    }
     int PatchBotDifficulty(std::string &source);
     int PatchMatchEndGate(std::string &source, const char *readyFlag, const char *kind);
 

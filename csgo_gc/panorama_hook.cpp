@@ -2012,41 +2012,10 @@ constexpr uint8_t RunScriptPrologue[] = { 0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8, 0x
 constexpr char CaseStoreScriptPath[] = "file://{resources}/scripts/csgo_gc_case_store.js";
 constexpr char CaseStoreDataPath[] = "file://{resources}/scripts/csgo_gc_case_store_data.js";
 
-// panorama_debug: the UI scripts are saved to csgo/gc/panorama_dump/ and a few
-// questions about the operation are asked and logged, so it's clear why the
-// operation page does or doesn't show
-std::unordered_set<std::string> s_dumpedScripts;
+// asks a few questions about the operation and logs them (see DiagnosticScript)
 std::chrono::steady_clock::time_point s_mainMenuLoadedAt;
 int s_diagnosticRuns;
 bool s_diagnosticsPending;
-
-void DumpScript(const char *path, const char *source)
-{
-    if (!s_dumpedScripts.insert(path).second)
-    {
-        return;
-    }
-
-    std::string name;
-    for (const char *c = path; *c; ++c)
-    {
-        name += (isalnum(static_cast<unsigned char>(*c)) || *c == '.' || *c == '-') ? *c : '_';
-    }
-    if (name.size() > 150)
-    {
-        name = name.substr(name.size() - 150);
-    }
-
-    CreateDirectoryA("csgo", nullptr);
-    CreateDirectoryA("csgo/gc", nullptr);
-    CreateDirectoryA("csgo/gc/panorama_dump", nullptr);
-    std::string file = "csgo/gc/panorama_dump/" + name;
-    if (FILE *f = fopen(file.c_str(), "wb"))
-    {
-        fwrite(source, 1, strlen(source), f);
-        fclose(f);
-    }
-}
 
 RunScriptFn s_originalRunScript;
 bool s_installDone;
@@ -2163,53 +2132,6 @@ bool PathIsFile(const char *path, const char *fileName)
     return (separator == '/' || separator == '\\') && _stricmp(tail, fileName) == 0;
 }
 
-// panorama_debug: appended to the trade-up page's script (crafting.js). Whenever the contract changes it logs what
-// the game's own calls say, so it's clear why READY is or isn't enabled
-static const char CraftingDiagnosticScript[] = R"js(
-( function()
-{
-	function log( text ) { $.Msg( '[csgo_gc] craft: ' + text ); }
-	function ask( name, fn )
-	{
-		try { log( name + ' = ' + fn() ); }
-		catch ( e ) { log( name + ' failed: ' + e ); }
-	}
-
-	function report( why )
-	{
-		log( '--- ' + why );
-		ask( 'IsCraftReady', function() { return InventoryAPI.IsCraftReady(); } );
-		ask( 'ingredient count', function() { return InventoryAPI.GetCraftIngredientCount(); } );
-		ask( 'contract item id', function() { return InventoryAPI.GetTradeUpContractItemID(); } );
-		ask( 'recipe filter attribute', function() { return InventoryAPI.GetItemAttributeValue( InventoryAPI.GetTradeUpContractItemID(), 'recipe filter' ); } );
-
-		try
-		{
-			var list = $.GetContextPanel().FindChildTraverse( 'Crafting-Ingredients' );
-			for ( var i = 0; list && i < list.GetChildCount(); i++ )
-			{
-				var id = list.GetChild( i ).itemid;
-				if ( !id )
-				{
-					continue;
-				}
-				ask( 'ingredient ' + id + ' (' + InventoryAPI.GetItemName( id ) + ') CanTradeUp / needed',
-					function() { return InventoryAPI.CanTradeUp( id ) + ' / ' + InventoryAPI.GetNumItemsNeededToTradeUp( id ); } );
-			}
-		}
-		catch ( e )
-		{
-			log( 'listing the ingredients failed: ' + e );
-		}
-	}
-
-	[ 'UpdateTradeUpPanel', 'PanoramaComponent_Inventory_CraftIngredientAdded', 'PanoramaComponent_Inventory_CraftIngredientRemoved' ].forEach( function( name )
-	{
-		$.RegisterForUnhandledEvent( name, function() { $.Schedule( 0.2, function() { report( name ); } ); } );
-	} );
-} )();
-)js";
-
 void __fastcall Hk_RunScript(void *engine, void *edx, void *panel, const char *source,
     const char *path, int line, int column, int arg6, int arg7)
 {
@@ -2217,11 +2139,6 @@ void __fastcall Hk_RunScript(void *engine, void *edx, void *panel, const char *s
     {
         s_originalRunScript(engine, edx, panel, source, path, line, column, arg6, arg7);
         return;
-    }
-
-    if (GetConfig().PanoramaDebug())
-    {
-        DumpScript(path, source);
     }
 
     const StarShopConfig &starShop = GetConfig().StarShop();
@@ -2420,29 +2337,14 @@ void __fastcall Hk_RunScript(void *engine, void *edx, void *panel, const char *s
         Platform::Print("Panorama: context_menu_inventory_item.js didn't match, the Sell entry has no label\n");
     }
 
-    if (GetConfig().PanoramaDebug() && PathIsFile(path, "crafting.js"))
-    {
-        std::string patched = source;
-        patched += std::string{ "\n" } + CraftingDiagnosticScript;
-        Platform::Print("Panorama: trade-up page diagnostics added (panorama_debug)\n");
-        s_originalRunScript(engine, edx, panel, patched.c_str(), path, line, column, arg6, arg7);
-        return;
-    }
-
     s_originalRunScript(engine, edx, panel, source, path, line, column, arg6, arg7);
 
-    if (GetConfig().CaseStoreMenu() && PathIsFile(path, "mainmenu.js"))
+    if (PathIsFile(path, "mainmenu.js"))
     {
         s_uiEngine = engine;
         s_mainMenuPanel = panel;
-        s_caseStoreDataSent = false;
-        s_starsSent = -2;
         s_botDifficultySent = -1;
-        s_originalRunScript(engine, edx, panel, PanoramaHook::CaseStoreScript().c_str(), CaseStoreScriptPath, 0, 0, 0, 0);
-        Platform::Print("Panorama: Case Store added to the main menu\n");
         s_mainMenuLoadedAt = std::chrono::steady_clock::now();
-        s_diagnosticRuns = 0;
-        s_diagnosticsPending = GetConfig().PanoramaDebug();
         PanoramaHook::Tick();
     }
 }
@@ -2621,34 +2523,14 @@ void PanoramaHook::Tick()
         }
     }
 
-    if (!s_caseStoreDataSent && !s_caseStoreData.empty())
+    std::string request;
     {
-        s_caseStoreDataSent = true;
-        s_starsSent = -2;
-        Career::RepublishLast(); // a reloaded main menu has lost the career tabs' data too
-        std::string script = "if ( typeof CsgoGcCaseStore !== 'undefined' ) CsgoGcCaseStore.SetData( "
-            + s_caseStoreData + " );";
-        s_originalRunScript(s_uiEngine, nullptr, s_mainMenuPanel, script.c_str(), CaseStoreDataPath, 0, 0, 0, 0);
+        std::lock_guard lock{ g_scriptMutex };
+        request.swap(g_scriptRequest);
     }
-
-    if (s_caseStoreDataSent)
+    if (!request.empty())
     {
-        std::string career;
-        if (Career::TakePublished(career))
-        {
-            std::string script = "if ( typeof CsgoGcCaseStore !== 'undefined' ) CsgoGcCaseStore.SetCareer( "
-                + career + " );";
-            s_originalRunScript(s_uiEngine, nullptr, s_mainMenuPanel, script.c_str(), CaseStoreDataPath, 0, 0, 0, 0);
-        }
-    }
-
-    const int64_t stars = StarShop::DisplayBalance();
-    if (s_caseStoreDataSent && stars != s_starsSent)
-    {
-        s_starsSent = stars;
-        std::string script = "if ( typeof CsgoGcCaseStore !== 'undefined' ) CsgoGcCaseStore.SetStars( "
-            + std::to_string(stars) + " );";
-        s_originalRunScript(s_uiEngine, nullptr, s_mainMenuPanel, script.c_str(), CaseStoreDataPath, 0, 0, 0, 0);
+        s_originalRunScript(s_uiEngine, nullptr, s_mainMenuPanel, request.c_str(), CaseStoreDataPath, 0, 0, 0, 0);
     }
 }
 

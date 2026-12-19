@@ -6,8 +6,13 @@
 #include "star_shop.h"
 #include "career.h"
 
+#include <atomic>
 #include <chrono>
 #include <ctime>
+
+// how long the player is on cooldown right now (0 = not), kept up to date by the gc thread so the
+// game thread can stop a match from starting
+inline std::atomic<uint32_t> g_activeBanSeconds{ 0 };
 
 class ClientGC final : public SharedGC
 {
@@ -25,7 +30,7 @@ public:
     const ItemSchema &GetItemSchema() const { return m_inventory.GetItemSchema(); }
     static std::string RconCommandUsageList();
 
-    // call every frame: applies edits of csgo/gc/config.vt and csgo/inventory.vt while the game runs
+    // call every frame: applies edits of csgo/gc/config.vt and csgo/gc/inventory.vt while the game runs
     void LiveReloadTick();
 
 private:
@@ -132,7 +137,14 @@ private:
     void PublishStarBalance();
 
     // the cooldown the config asks for, counted down from when it started (0 = none)
-    uint32_t BanSecondsRemaining();
+    uint32_t BanSecondsRemaining(uint32_t &reason);
+    void ApplyRuleBan(uint32_t rule);
+    void LoadRuleBan();
+    void SaveRuleBan() const;
+    time_t m_ruleBanUntil{};
+    uint32_t m_ruleBanReason{};
+    bool m_ruleBanLoaded{};
+    bool m_banClearPending{};
     void SendMatchmakingHello();
     // writes the config's operation block into the account's operation
     void ApplyOperationConfig(bool send);
@@ -208,6 +220,25 @@ private:
 
     // guards against the match end event firing more than once per match
     std::chrono::steady_clock::time_point m_lastMatchDropTime{};
+
+    // finished matches, newest first, kept in csgo/gc/match_history.vt and shown in the "Your Matches" tab
+    struct MatchHistoryEntry
+    {
+        int64_t time{};
+        std::string map;
+        int32_t gameType{};
+        int32_t gameMode{};
+        int32_t outcome{};
+        int32_t roundsWon{};
+        int32_t roundsLost{};
+        int32_t kills{};
+        int32_t deaths{};
+        int32_t assists{};
+    };
+    std::vector<MatchHistoryEntry> m_matchHistory;
+    bool m_matchHistoryLoaded{};
+    void LoadMatchHistory();
+    void RecordMatchHistory(const LocalMatchResult &result);
     uint32_t m_matchStars{}; // stars earned since the last match end message
 
     // microtransactions, we only have one going at a time

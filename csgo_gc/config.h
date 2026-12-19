@@ -14,7 +14,7 @@ struct RarityWeight
 // and the guaranteedAt-th gold-less case is always a gold
 struct CasePityConfig
 {
-    bool enabled{ true };
+    bool enabled{ false };
     uint32_t softStart{ 25 };
     uint32_t guaranteedAt{ 50 };
     // while waiting for a gold, Restricted/Classified/Covert get more likely:
@@ -141,9 +141,51 @@ struct BotChatConfig
     bool enabled{ false };
 };
 
+// a cooldown that never ends is this long (the game counts it down from now)
+constexpr uint32_t InfiniteBanSeconds = 315360000;
+
+enum class MatchBanRuleId : uint32_t
+{
+    LeaveMatch, // left a competitive or wingman match before it ended
+    TeamKillRoundStart, // killed a teammate in the first seconds of a round
+    TeamKill, // killed a teammate any other time
+    Count
+};
+
+// a cooldown the game gives for something done in a match
+struct MatchBanRule
+{
+    bool enabled{ true };
+    uint32_t seconds{ 0 };
+    uint32_t minutes{ 0 };
+    uint32_t hours{ 0 };
+    bool infinite{ false };
+    uint32_t reason{ 1 }; // 1-14, the game shows its own text for it
+    bool kick{ false }; // throws the player out of the match as well
+
+    uint64_t TotalSeconds() const
+    {
+        return infinite ? InfiniteBanSeconds : uint64_t(seconds) + uint64_t(minutes) * 60 + uint64_t(hours) * 3600;
+    }
+};
+
+struct MatchBansConfig
+{
+    bool enabled{ true };
+    uint32_t roundStartSeconds{ 15 }; // how long after the round goes live counts as "the start of the round"
+    MatchBanRule rules[3]{
+        { true, 0, 30, 0, false, 1, false }, // leave_match
+        { true, 0, 60, 0, false, 3, true }, // team_kill_round_start
+        { true, 0, 20, 0, false, 2, true }, // team_kill
+    };
+};
+
 // the star shop's operation (Riptide): values written into the operation on the account. -1 = leave it as it is
 struct OperationConfig
 {
+    bool active{ true }; // the operation and its store are on
+    bool instantMissions{ true }; // picking a mission completes it right away
+    uint32_t missionStars{ 5 }; // the stars a mission gives when it completes
     int tierUnlocked{ -1 };
     int premiumTiers{ -1 };
     int missionsCompleted{ -1 };
@@ -205,9 +247,7 @@ public:
     int MatchEndSeconds() const { return m_matchEndSeconds; }
     bool RestoreHowl() const { return m_restoreHowl; }
     bool BotDifficultyByRank() const { return m_botDifficultyByRank; }
-    bool CustomCaseCollections() const { return m_customCaseCollections; }
-    bool CaseStoreMenu() const { return m_caseStoreMenu; }
-    bool PanoramaDebug() const { return m_panoramaDebug; }
+    bool CustomCaseCollections() const { return false; }
     float ViewmodelRange() const { return m_viewmodelRange; }
     bool TradeUpMixStatTrak() const { return m_tradeUpMixStatTrak; }
 
@@ -224,12 +264,20 @@ public:
     // a matchmaking cooldown shown to the player: seconds + minutes, reason 1-14 picks the game's own text
     uint32_t BanSeconds() const { return m_banSeconds; }
     uint32_t BanMinutes() const { return m_banMinutes; }
+    uint32_t BanHours() const { return m_banHours; }
+    // "inf" in ban_seconds / ban_minutes / ban_hours: a cooldown that never ends (not a VAC ban)
+    bool BanInfinite() const { return m_banInfinite; }
     uint32_t BanReason() const { return m_banReason; }
 
-    // csgo/gc/config.vt and csgo/inventory.vt are applied while the game runs
+    // csgo/gc/config.vt and csgo/gc/inventory.vt are applied while the game runs
     bool LiveReload() const { return m_liveReload; }
 
+    // the major the store shows (the game's "active tournament"): the event id, 18 is PGL Stockholm 2021,
+    // 21 (the last CS:GO major, Paris 2023) is "latest"
+    uint32_t StoreMajor() const { return m_storeMajor; }
+
     const OperationConfig &Operation() const { return m_operation; }
+    const MatchBansConfig &MatchBans() const { return m_matchBans; }
     int CommendedFriendly() const { return m_commendedFriendly; }
     int CommendedTeaching() const { return m_commendedTeaching; }
     int CommendedLeader() const { return m_commendedLeader; }
@@ -289,9 +337,6 @@ private:
     int m_matchEndSeconds{ 40 };
     bool m_restoreHowl{ true };
     bool m_botDifficultyByRank{ true };
-    bool m_customCaseCollections{ false };
-    bool m_caseStoreMenu{ true };
-    bool m_panoramaDebug{ false };
     float m_viewmodelRange{ 1.0f };
     bool m_tradeUpMixStatTrak{ true };
     bool m_itemDeleteMenu{ true };
@@ -307,9 +352,13 @@ private:
     bool m_gameUpdate{ false };
     uint32_t m_banSeconds{ 0 };
     uint32_t m_banMinutes{ 0 };
+    uint32_t m_banHours{ 0 };
+    bool m_banInfinite{ false };
     uint32_t m_banReason{ 1 };
     bool m_liveReload{ true };
+    uint32_t m_storeMajor{ 18 };
     OperationConfig m_operation;
+    MatchBansConfig m_matchBans;
     int m_commendedFriendly{ 0 };
     int m_commendedTeaching{ 0 };
     int m_commendedLeader{ 0 };

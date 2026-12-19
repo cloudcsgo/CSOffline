@@ -284,8 +284,106 @@ static IVEngineClient *s_engineClient;
 // ============================================================================
 
 static int s_localTeam; // 2 = T, 3 = CT
+
+// state for the cooldown rules (match_bans in config.vt)
+static bool s_matchLive; // a match is running and hasn't ended yet
+static bool s_matchCountsForLeaving; // it is a competitive or wingman match
+static std::chrono::steady_clock::time_point s_roundLiveAt;
+static std::chrono::steady_clock::time_point s_lastBanKick;
+static std::unordered_map<int, int> s_playerTeams; // userid -> team
+
+// the match history needs the map and how the local player did
+static char s_mapName[64];
+static int s_localKills;
+static int s_localDeaths;
+static int s_localAssists;
 static int s_roundsWon;
 static int s_roundsLost;
+
+
+// seconds as "1 h 5 min" (or "forever"), as the popup text. the Russian words are written as \\u escapes: the
+// text goes through a script, and this keeps it independent of the file's encoding
+static std::string BanDurationText(uint64_t seconds, bool infinite)
+{
+    if (infinite)
+    {
+        return "\\u043d\\u0430\\u0432\\u0441\\u0435\\u0433\\u0434\\u0430";
+    }
+
+    const uint64_t hours = seconds / 3600;
+    const uint64_t minutes = seconds % 3600 / 60;
+    const uint64_t rest = seconds % 60;
+    std::string text;
+    if (hours)
+    {
+        text += std::to_string(hours) + " \\u0447 ";
+    }
+    if (minutes)
+    {
+        text += std::to_string(minutes) + " \\u043c\\u0438\\u043d ";
+    }
+    if (rest || text.empty())
+    {
+        text += std::to_string(rest) + " \\u0441\\u0435\\u043a";
+    }
+    return text;
+}
+
+// an "OK" popup on the main menu, optionally after leaving the match
+static void ShowBanPopup(const std::string &title, const std::string &body, bool disconnect)
+{
+    std::string script;
+    if (disconnect)
+    {
+        script += "try { GameInterfaceAPI.ConsoleCommand( 'disconnect' ); } catch ( e ) {}\n";
+    }
+    script += "$.Schedule( 1.0, function() { try { UiToolkitAPI.ShowGenericPopupOk( '" + title + "', '" + body
+        + "', '', function() {} ); } catch ( e ) {} } );";
+    PanoramaHook::RequestMainMenuScript(script);
+}
+
+// something in the match earned a cooldown (and maybe the player is thrown out of the match)
+static void TriggerMatchRule(MatchBanRuleId id)
+{
+    const MatchBansConfig &bans = GetConfig().MatchBans();
+    const MatchBanRule &rule = bans.rules[static_cast<uint32_t>(id)];
+    s_matchLive = false;
+    if (!bans.enabled || !rule.enabled)
+    {
+        return;
+    }
+
+    const uint32_t ruleId = static_cast<uint32_t>(id);
+    const uint64_t seconds = rule.TotalSeconds();
+    if (seconds)
+    {
+        s_clientGC->m_gc.PostToGC(GCEvent::MatchRuleBan, 0, &ruleId, sizeof(ruleId));
+    }
+
+    std::string what;
+    switch (id)
+    {
+    case MatchBanRuleId::LeaveMatch:
+        what = "\\u0412\\u044b \\u043f\\u043e\\u043a\\u0438\\u043d\\u0443\\u043b\\u0438 \\u043c\\u0430\\u0442\\u0447 \\u0434\\u043e \\u0435\\u0433\\u043e \\u0437\\u0430\\u0432\\u0435\\u0440\\u0448\\u0435\\u043d\\u0438\\u044f.";
+        break;
+    case MatchBanRuleId::TeamKillRoundStart:
+        what = "\\u0412\\u044b \\u0443\\u0431\\u0438\\u043b\\u0438 \\u0441\\u043e\\u044e\\u0437\\u043d\\u0438\\u043a\\u0430 \\u0432 \\u043d\\u0430\\u0447\\u0430\\u043b\\u0435 \\u0440\\u0430\\u0443\\u043d\\u0434\\u0430.";
+        break;
+    default:
+        what = "\\u0412\\u044b \\u0443\\u0431\\u0438\\u043b\\u0438 \\u0441\\u043e\\u044e\\u0437\\u043d\\u0438\\u043a\\u0430.";
+        break;
+    }
+
+    if (rule.kick || seconds)
+    {
+        std::string body = what;
+        if (seconds)
+        {
+            body += " \\u0411\\u043b\\u043e\\u043a\\u0438\\u0440\\u043e\\u0432\\u043a\\u0430: " + BanDurationText(seconds, rule.infinite) + ".";
+        }
+        ShowBanPopup(rule.kick ? "\\u0412\\u044b \\u0438\\u0441\\u043a\\u043b\\u044e\\u0447\\u0435\\u043d\\u044b \\u0438\\u0437 \\u043c\\u0430\\u0442\\u0447\\u0430" : "\\u0412\\u044b \\u0437\\u0430\\u0431\\u043b\\u043e\\u043a\\u0438\\u0440\\u043e\\u0432\\u0430\\u043d\\u044b", body, rule.kick);
+    }
+}
 
 class ClientGameEventListener final : public IGameEventListener2
 {
@@ -300,6 +398,8 @@ public:
         const char *eventName = event->GetName();
 
         PostNemesisEvent(eventName, event);
+        TrackMatchStats(eventName, event);
+        PostRuleBanEvents(eventName, event);
 
         if (GetConfig().BotChat().enabled)
         {
@@ -345,7 +445,8 @@ public:
         {
             // end-of-match scoreboard: roll a match drop and count the win
             LocalMatchResult result{ s_roundsWon > s_roundsLost ? 1 : (s_roundsWon < s_roundsLost ? -1 : 0), GameTypes::CurrentGameType(),
-                GameTypes::CurrentGameMode() };
+                GameTypes::CurrentGameMode(), s_roundsWon, s_roundsLost, s_localKills, s_localDeaths, s_localAssists, {} };
+            snprintf(result.map, sizeof(result.map), "%s", s_mapName);
             Platform::Print("Listener saw cs_win_panel_match (rounds %d-%d, type %d mode %d), requesting match drop\n",
                 s_roundsWon, s_roundsLost, result.gameType, result.gameMode);
             s_clientGC->m_gc.PostToGC(GCEvent::LocalPlayerMatchEnd, 0, &result, sizeof(result));
@@ -358,7 +459,10 @@ public:
         if (!strcmp(eventName, "player_death") || !strcmp(eventName, "bomb_planted")
             || !strcmp(eventName, "bomb_defused"))
         {
-            PostStarEvent(eventName, event);
+            if (GetConfig().StarShop().enabled)
+            {
+                PostStarEvent(eventName, event);
+            }
             return;
         }
 
@@ -435,6 +539,145 @@ public:
     }
 
 private:
+    // kills, deaths and assists of the local player, for the match history
+    static void TrackMatchStats(const char *eventName, IGameEvent *event)
+    {
+        if (!strcmp(eventName, "server_spawn"))
+        {
+            const char *map = event->GetString("mapname", "");
+            snprintf(s_mapName, sizeof(s_mapName), "%s", map ? map : "");
+            return;
+        }
+
+        if (!strcmp(eventName, "begin_new_match") || !strcmp(eventName, "round_announce_match_start"))
+        {
+            s_localKills = s_localDeaths = s_localAssists = 0;
+            return;
+        }
+
+        if (strcmp(eventName, "player_death"))
+        {
+            return;
+        }
+
+        PlayerInfo info{};
+        const int local = s_engineClient->GetLocalPlayer();
+        if (local <= 0 || !s_engineClient->GetPlayerInfo(local, &info))
+        {
+            return;
+        }
+
+        const int victim = event->GetInt("userid");
+        if (victim == info.userId)
+        {
+            s_localDeaths++;
+        }
+        else if (event->GetInt("attacker") == info.userId)
+        {
+            s_localKills++;
+        }
+        if (event->GetInt("assister") == info.userId)
+        {
+            s_localAssists++;
+        }
+    }
+
+    // match_bans: leaving a match, killing a teammate; and no new match while on cooldown
+    static void PostRuleBanEvents(const char *eventName, IGameEvent *event)
+    {
+        const MatchBansConfig &bans = GetConfig().MatchBans();
+        if (!bans.enabled)
+        {
+            return;
+        }
+
+        const auto localUserId = []() -> int
+        {
+            PlayerInfo info{};
+            const int local = s_engineClient->GetLocalPlayer();
+            return (local > 0 && s_engineClient->GetPlayerInfo(local, &info)) ? info.userId : -1;
+        };
+
+        if (!strcmp(eventName, "player_team"))
+        {
+            s_playerTeams[event->GetInt("userid")] = event->GetInt("team");
+            return;
+        }
+
+        if (!strcmp(eventName, "begin_new_match") || !strcmp(eventName, "round_announce_match_start"))
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (g_activeBanSeconds.load() > 0 && now - s_lastBanKick > std::chrono::seconds(5))
+            {
+                // on cooldown: no match
+                s_lastBanKick = now;
+                s_matchLive = false;
+                const uint32_t left = g_activeBanSeconds.load();
+                ShowBanPopup("\\u0412\\u044b \\u0437\\u0430\\u0431\\u043b\\u043e\\u043a\\u0438\\u0440\\u043e\\u0432\\u0430\\u043d\\u044b", "\\u0412\\u044b \\u043d\\u0435 \\u043c\\u043e\\u0436\\u0435\\u0442\\u0435 \\u043d\\u0430\\u0447\\u0430\\u0442\\u044c \\u043c\\u0430\\u0442\\u0447, \\u043f\\u043e\\u043a\\u0430 \\u0434\\u0435\\u0439\\u0441\\u0442\\u0432\\u0443\\u0435\\u0442 \\u0431\\u043b\\u043e\\u043a\\u0438\\u0440\\u043e\\u0432\\u043a\\u0430. \\u041e\\u0441\\u0442\\u0430\\u043b\\u043e\\u0441\\u044c: " + BanDurationText(left, left >= InfiniteBanSeconds / 2) + ".", true);
+                return;
+            }
+
+            s_matchLive = true;
+            const int type = GameTypes::CurrentGameType();
+            const int mode = GameTypes::CurrentGameMode();
+            s_matchCountsForLeaving = type == GameTypes::GameTypeClassic
+                && (mode == GameTypes::ClassicCompetitive || mode == GameTypes::ClassicScrimComp2v2
+                    || mode == GameTypes::ClassicScrimComp5v5);
+            return;
+        }
+
+        if (!strcmp(eventName, "cs_win_panel_match"))
+        {
+            s_matchLive = false;
+            return;
+        }
+
+        if (!strcmp(eventName, "round_start") || !strcmp(eventName, "round_freeze_end"))
+        {
+            s_roundLiveAt = std::chrono::steady_clock::now();
+            return;
+        }
+
+        if (!strcmp(eventName, "player_death"))
+        {
+            if (!s_matchLive || GameTypes::CurrentGameType() != GameTypes::GameTypeClassic)
+            {
+                return;
+            }
+
+            const int local = localUserId();
+            const int attacker = event->GetInt("attacker");
+            const int victim = event->GetInt("userid");
+            if (local <= 0 || attacker != local || victim == local)
+            {
+                return;
+            }
+
+            const auto victimTeam = s_playerTeams.find(victim);
+            if (victimTeam == s_playerTeams.end() || s_localTeam < 2 || victimTeam->second != s_localTeam)
+            {
+                return;
+            }
+
+            const bool roundStart = std::chrono::steady_clock::now() - s_roundLiveAt
+                <= std::chrono::seconds(bans.roundStartSeconds);
+            Platform::Print("Match ban: you killed a teammate%s\n", roundStart ? " at the start of the round" : "");
+            TriggerMatchRule(roundStart ? MatchBanRuleId::TeamKillRoundStart : MatchBanRuleId::TeamKill);
+            return;
+        }
+
+        if (!strcmp(eventName, "cs_game_disconnected")
+            || (!strcmp(eventName, "player_disconnect") && event->GetInt("userid") == localUserId()))
+        {
+            if (s_matchLive && s_matchCountsForLeaving)
+            {
+                Platform::Print("Match ban: you left the match before it ended\n");
+                TriggerMatchRule(MatchBanRuleId::LeaveMatch);
+            }
+            s_matchLive = false;
+        }
+    }
+
     // the bot that keeps killing you becomes your nemesis; kill it to slay it
     static void PostNemesisEvent(const char *eventName, IGameEvent *event)
     {
@@ -750,6 +993,11 @@ static void UpdateGameEventListeners()
             // the win count needs the teams and the round winners as well
             s_gameEventManager->AddListener(&s_clientGameEventListener, "player_team", false);
             s_gameEventManager->AddListener(&s_clientGameEventListener, "round_end", false);
+            for (const char *name : { "player_death", "round_start", "round_freeze_end", "cs_game_disconnected", "player_disconnect",
+                     "server_spawn" })
+            {
+                s_gameEventManager->AddListener(&s_clientGameEventListener, name, false); // false if already there
+            }
             s_gameEventManager->AddListener(&s_clientGameEventListener, "begin_new_match", false);
             s_gameEventManager->AddListener(&s_clientGameEventListener, "round_announce_match_start", false);
             if (s_gameEventManager->AddListener(&s_clientGameEventListener, "cs_win_panel_match", false))
@@ -2148,19 +2396,12 @@ static void Hk_SteamAPI_RunCallbacks()
     UpdateGameEventListeners();
 
     PanoramaHook::TryInstall();
-    if (s_clientGC && GetConfig().CaseStoreMenu() && !PanoramaHook::HasCaseStoreData())
-    {
-        PanoramaHook::SetCaseStoreData(PanoramaHook::BuildCaseStoreData(s_clientGC->m_gc.GetItemSchema()));
-        PanoramaHook::SetSellData(StarShop::BuildSellTable(s_clientGC->m_gc.GetItemSchema(), GetConfig().StarShop()));
-        PanoramaHook::SetKitTints(PanoramaHook::BuildKitTints(s_clientGC->m_gc.GetItemSchema()));
-        PanoramaHook::SetBotFaces(PanoramaHook::BuildBotFaces(s_clientGC->m_gc.GetItemSchema()));
-    }
     PanoramaHook::Tick();
     BotChat::Tick();
 
     if (s_clientGC)
     {
-        // csgo/gc/config.vt and csgo/inventory.vt are checked on the gc thread, about once a second
+        // csgo/gc/config.vt and csgo/gc/inventory.vt are checked on the gc thread, about once a second
         static std::chrono::steady_clock::time_point s_lastLiveReloadPost{};
         const std::chrono::steady_clock::time_point liveReloadNow = std::chrono::steady_clock::now();
         if (liveReloadNow - s_lastLiveReloadPost >= std::chrono::seconds(1))

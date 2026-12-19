@@ -69,7 +69,7 @@ static bool NonPrimeStatusFreezesReportedElevatedState()
         valid &= foundAccount && foundPersona;
     }
 
-    TestFilesystem::RemoveFile("csgo/inventory.vt");
+    TestFilesystem::RemoveFile("csgo/gc/inventory.vt");
     return valid;
 }
 

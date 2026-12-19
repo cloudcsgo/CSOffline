@@ -10,7 +10,7 @@
 #include "souvenir.h"
 #include "gold_patterns.h"
 
-constexpr const char *InventoryFilePath = "csgo/inventory.vt";
+constexpr const char *InventoryFilePath = "csgo/gc/inventory.vt";
 constexpr uint64_t StatsSubscriptionCycleSeconds = 30ull * 24 * 60 * 60;
 
 static uint32_t CurrentUnixTime()
@@ -158,28 +158,8 @@ Inventory::~Inventory()
 
 CSOEconItem Inventory::ClientView(const CSOEconItem &item) const
 {
-    // the trade-up lists everything of the right rarity, so knives, gloves and agents (of any rarity) are shown as
-    // Contraband, which no recipe takes
-    const ItemInfo *info = m_itemSchema.ItemInfoByDefIndex(item.def_index());
-    const bool agent = info && (info->m_name.find("customplayer") != std::string::npos || info->m_itemType == "customplayer");
-
-    bool hidden = agent;
-    if (!hidden && item.rarity() == ItemSchema::RarityAncient)
-    {
-        hidden = item.quality() == ItemSchema::QualityUnusual
-            || (info && (info->m_name.find("knife") != std::string::npos
-                || info->m_name.find("bayonet") != std::string::npos
-                || info->m_name.find("glove") != std::string::npos));
-    }
-
-    if (!hidden)
-    {
-        return item;
-    }
-
-    CSOEconItem shown = item;
-    shown.set_rarity(ItemSchema::RarityImmortal);
-    return shown;
+    // knives, gloves and agents keep the rarity they have (red), nothing is hidden as Contraband
+    return item;
 }
 
 void Inventory::AddToMultipleObjects(CMsgSOMultipleObjects &message, SOTypeId type, const google::protobuf::MessageLite &object)
@@ -3219,6 +3199,24 @@ bool Inventory::EnsureOperation(uint32_t season, StarChange &change)
     operation.set_season_pass_time(static_cast<uint32_t>(time(nullptr)));
     m_seasonalOperations.emplace(season, operation);
     change.operationCreated = true;
+    return true;
+}
+
+bool Inventory::CompleteMission(uint32_t season, uint32_t stars, StarChange &change)
+{
+    if (!EnsureOperation(season, change))
+    {
+        return false;
+    }
+
+    CSOAccountSeasonalOperation &operation = m_seasonalOperations[season];
+    operation.set_missions_completed(operation.missions_completed() + 1);
+    const uint32_t balance = operation.redeemable_balance();
+    operation.set_redeemable_balance(std::numeric_limits<uint32_t>::max() - balance < stars
+        ? std::numeric_limits<uint32_t>::max()
+        : balance + stars);
+    ToSingleObject(change.operation, SOTypeAccountSeasonalOperation, operation);
+    WriteToFile();
     return true;
 }
 

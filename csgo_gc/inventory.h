@@ -98,7 +98,7 @@ public:
     bool SelectSeasonalMissionCard(uint32_t seasonValue, uint32_t missionCardId,
         CMsgSOSingleObject &update);
 
-    // what changed when csgo/inventory.vt was edited while the game runs
+    // what changed when csgo/gc/inventory.vt was edited while the game runs
     struct FileReload
     {
         std::vector<CMsgSOSingleObject> destroyed;
@@ -268,6 +268,8 @@ public:
     uint32_t Stars(uint32_t season) const;
     // writes the values of the config's operation block into the operation (-1 = leave it). creates the
     // operation when there is none. true if anything changed
+    // a mission was completed: the count goes up and the stars are paid out
+    bool CompleteMission(uint32_t season, uint32_t stars, StarChange &change);
     bool ApplyOperationOverrides(uint32_t season, int tierUnlocked, int premiumTiers, int missionsCompleted,
         int stars, int activeMission, StarChange &change);
     bool AddStars(uint32_t season, uint32_t amount, StarChange &change);
