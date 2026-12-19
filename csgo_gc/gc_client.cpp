@@ -1575,6 +1575,24 @@ void ClientGC::IgnoreMatchmakingStart(GCMessageRead &messageRead)
 {
     CMsgGCCStrike15_v2_MatchmakingStart request;
     (void)messageRead.ReadProtobuf(request);
+
+    // on cooldown (ban_* in config.vt or a match rule): the search is turned down, the way the real GC
+    // does it, with the account listed as penalized
+    uint32_t banReason = 0;
+    if (BanSecondsRemaining(banReason) == 0)
+    {
+        return;
+    }
+
+    Platform::Print("Matchmaking start refused: the account is on a cooldown\n");
+
+    CMsgGCCStrike15_v2_MatchmakingGC2ClientUpdate update;
+    update.set_matchmaking(0);
+    update.add_penalty_account_id_sessions(AccountId());
+    SendMessageToGame(false, k_EMsgGCCStrike15_v2_MatchmakingGC2ClientUpdate, update);
+
+    // make sure the game knows about the cooldown (its timer and message)
+    SendMatchmakingHello();
 }
 
 void ClientGC::IgnoreMatchmakingStop(GCMessageRead &messageRead)
