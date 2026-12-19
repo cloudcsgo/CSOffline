@@ -2188,10 +2188,15 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
     message.set_player_level(m_inventory.PlayerLevel());
     message.set_player_cur_xp(NativeXp());
 
-    // config: ban_seconds / ban_minutes / ban_reason
+    // config: ban_seconds / ban_minutes / ban_hours / ban_reason. with no active
+    // cooldown the fields stay unset so the client never announces an expiry
+    // (a zero here would read as "your cooldown was lifted")
     const uint32_t banRemaining = BanSecondsRemaining();
-    message.set_penalty_seconds(banRemaining);
-    message.set_penalty_reason(banRemaining ? GetConfig().BanReason() : 0);
+    if (banRemaining)
+    {
+        message.set_penalty_seconds(banRemaining);
+        message.set_penalty_reason(GetConfig().BanReason());
+    }
 
     // config: game_update. a required version above the client's own is what makes it show "update the game"
     if (GetConfig().GameUpdate())
@@ -2204,7 +2209,9 @@ void ClientGC::BuildMatchmakingHello(CMsgGCCStrike15_v2_MatchmakingGC2ClientHell
 uint32_t ClientGC::BanSecondsRemaining()
 {
     const GCConfig &config = GetConfig();
-    const uint64_t total = static_cast<uint64_t>(config.BanSeconds()) + static_cast<uint64_t>(config.BanMinutes()) * 60;
+    const uint64_t total = static_cast<uint64_t>(config.BanSeconds())
+        + static_cast<uint64_t>(config.BanMinutes()) * 60
+        + static_cast<uint64_t>(config.BanHours()) * 3600;
 
     // new values start the cooldown over
     if (total != m_banTotalSeen || config.BanReason() != m_banReasonSeen)
@@ -2469,6 +2476,14 @@ void ClientGC::OnClientHello(GCMessageRead &messageRead)
     if (!messageRead.ReadProtobuf(hello))
     {
         Platform::Print("Parsing CMsgClientHello failed, ignoring\n");
+        return;
+    }
+
+    // config: have_connection. 0 means the client never gets a welcome, so it stays
+    // on "connecting to the CS:GO network" instead of finishing the GC handshake
+    if (!GetConfig().HaveConnection())
+    {
+        Platform::Print("have_connection is 0, not answering CMsgClientHello\n");
         return;
     }
 
@@ -2833,7 +2848,8 @@ void ClientGC::LocalPlayerMatchEnd(const LocalMatchResult &result)
         const RankSystemConfig &ranks = GetConfig().RankSystem();
         const char *pointsStat = !strcmp(stat, "wins_competitive") ? "points_competitive"
             : !strcmp(stat, "wins_wingman") ? "points_wingman" : !strcmp(stat, "wins_dangerzone") ? "points_dangerzone" : nullptr;
-        if (ranks.enabled && pointsStat)
+        // non-prime accounts cannot progress through the ranks
+        if (ranks.enabled && pointsStat && GetConfig().PrimeStatus())
         {
             const uint32_t maxRank = !strcmp(pointsStat, "points_dangerzone") ? 15 : 18;
             const uint32_t before = RankFor(pointsStat, maxRank);

@@ -124,6 +124,13 @@ GCConfig::GCConfig()
     m_viewmodelRange = std::clamp(config.GetNumber("viewmodel_range", m_viewmodelRange), 1.0f, 100.0f);
     m_tradeUpMixStatTrak = config.GetNumber("tradeup_mix_stattrak", m_tradeUpMixStatTrak);
     m_primeStatus = config.GetNumber("prime_status", m_primeStatus);
+    // has_prime: 0 removes prime (and blocks rank progress), 1 grants it. when it
+    // is not present the older prime_status key keeps deciding.
+    const int hasPrime = config.GetNumber<int>("has_prime", -1);
+    if (hasPrime >= 0)
+    {
+        m_primeStatus = hasPrime != 0;
+    }
 
     std::string_view musicKitStatTrak =
         config.GetString("music_kit_stattrak", std::string_view{});
@@ -289,8 +296,10 @@ GCConfig::GCConfig()
     m_vacBanned = config.GetNumber("vac_banned", m_vacBanned);
 
     m_gameUpdate = config.GetNumber("game_update", m_gameUpdate);
+    m_haveConnection = config.GetNumber("have_connection", m_haveConnection);
     m_banSeconds = config.GetNumber("ban_seconds", m_banSeconds);
     m_banMinutes = config.GetNumber("ban_minutes", m_banMinutes);
+    m_banHours = config.GetNumber("ban_hours", m_banHours);
     m_banReason = config.GetNumber("ban_reason", m_banReason);
     if (m_banReason < 1)
     {
